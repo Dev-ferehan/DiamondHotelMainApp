@@ -3,7 +3,7 @@ import path from "path";
 import fs from "fs";
 
 // uploads folder
-const uploadDir = "uploads";
+const uploadDir = "uploads/guestId";
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, {
     recursive: true,

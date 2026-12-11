@@ -8,7 +8,7 @@ export const uploadImages = async (req, res) => {
     }
 
     const images = req.files.map((file, index) => ({
-      image_url: `${req.protocol}://${req.get("host")}/uploads/${file.filename}`,
+      image_url: `${req.protocol}://${req.get("host")}/uploads/guestId/${file.filename}`,
 
       is_primary: index === 0,
     }));

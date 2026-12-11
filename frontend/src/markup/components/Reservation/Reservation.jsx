@@ -6,6 +6,7 @@ import {
   updateBooking,
   cancelBooking,
 } from "../../../services/Reservation.service.js";
+import profileImage from '../../../assets/img/reservationProfile.avif'
 import { formatDate } from "../../../utils/date.js";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 // import "../../../assets/css/admin/styles.css";
@@ -30,6 +31,7 @@ function Reservation() {
         const response = await getGuest();
 
         const data = Array.isArray(response) ? response : [response];
+        // console.log("frontend guist data",data)
 
         setGuests(data);
         if (data.length > 0) {
@@ -182,7 +184,7 @@ function Reservation() {
 
               <div className="d-flex align-items-center gap-3 mb-3">
                 <img
-                  src="https://i.pravatar.cc/100?img=60"
+                  src={profileImage}
                   className="rounded-circle"
                   width="54"
                   height="54"

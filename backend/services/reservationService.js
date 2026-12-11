@@ -1147,7 +1147,7 @@ ORDER BY b.created_at DESC;
     `;
 
     const result = await query(getGuestQuery);
-    // console.log("guest info", result);
+    console.log("guest info", result);
     return result;
   } catch (err) {
     throw err;
