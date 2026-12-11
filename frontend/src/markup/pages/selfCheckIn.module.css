@@ -1,0 +1,63 @@
+.portalMain {
+  display: grid;
+  min-height: calc(100vh - 220px);
+  place-items: start center;
+  padding: 2rem 1rem 3rem;
+  background: linear-gradient(135deg, #f0f5f4 0%, #f8f7f2 52%, #e9f0f3 100%);
+}
+
+.portalPanel {
+  width: min(100%, 42rem);
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid #dce5e4;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 14px 44px rgba(28, 48, 51, 0.1);
+}
+
+.portalPanel h1 {
+  margin-bottom: 1.5rem;
+  color: #173e43;
+  font-size: clamp(1.75rem, 7vw, 2.3rem);
+}
+
+.eyebrow {
+  margin-bottom: 0.45rem;
+  color: #8a6932;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.bookingDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin-bottom: 1.5rem;
+  border-top: 1px solid #e5ebeb;
+}
+
+.bookingDetails div {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.85rem 0.5rem 0.85rem 0;
+  border-bottom: 1px solid #e5ebeb;
+}
+
+.bookingDetails span {
+  color: #637579;
+  font-size: 0.78rem;
+}
+
+.bookingDetails strong {
+  overflow-wrap: anywhere;
+  color: #203538;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 480px) {
+  .bookingDetails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

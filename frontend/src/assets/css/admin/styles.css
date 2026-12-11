@@ -1,0 +1,48 @@
+.modal-backdrop {
+  z-index: 2000 !important;
+}
+
+.modal {
+  z-index: 2010 !important;
+}
+
+.admin-page-title {
+  margin: 0;
+  color: #212529;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.admin-section-title {
+  margin: 0;
+  color: #343a40;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.admin-table thead {
+  color: #6c757d;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.admin-table tbody {
+  color: #212529;
+  font-size: 0.875rem;
+}
+
+.admin-table {
+  min-width: 700px;
+}
+
+@media (max-width: 575.98px) {
+  .admin-page-title {
+    font-size: 1.5rem;
+  }
+
+  .admin-table {
+    min-width: 640px;
+  }
+}

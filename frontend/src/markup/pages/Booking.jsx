@@ -1,249 +1,258 @@
-import React from "react";
-import about1 from "../../../src/assets/img/about-1.jpg";
-import about2 from "../../../src/assets/img/about-2.jpg";
-import about3 from "../../../src/assets/img/about-3.jpg";
-import about4 from "../../../src/assets/img/about-4.jpg";
+import { useEffect, useMemo, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import Header from "../components/Header/Header";
 import Footer from "../components/Footer/Footer";
-import NewLetter from "../components/NewLetter/NewLetter";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import {
+  createReservation,
+  getPublicRooms,
+} from "../../services/Public.service.js";
 
 function Booking() {
+  const { isAuthenticated, role } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedRoomId = searchParams.get("roomId") || "";
+  const [rooms, setRooms] = useState([]);
+  const [roomId, setRoomId] = useState(requestedRoomId);
+  const [checkIn, setCheckIn] = useState("");
+  const [checkOut, setCheckOut] = useState("");
+  const [guestsCount, setGuestsCount] = useState("1");
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [selfCheckInQrDataUrl, setSelfCheckInQrDataUrl] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getPublicRooms()
+      .then((result) => {
+        if (active) {
+          setRooms(
+            (result.rooms || []).filter(
+              (room) =>
+                room.room_status === "Available" ||
+                room.room_status === "Occupied",
+            ),
+          );
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              "Room choices could not be loaded.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedRoom = rooms.find((room) => String(room.room_id) === roomId);
+  const estimate = useMemo(() => {
+    if (!selectedRoom || !checkIn || !checkOut) return 0;
+    const nights = Math.ceil(
+      (new Date(checkOut) - new Date(checkIn)) / 86400000,
+    );
+    return nights > 0 ? nights * Number(selectedRoom.price_per_night) : 0;
+  }, [selectedRoom, checkIn, checkOut]);
+
+  const redirectTarget = `/booking${requestedRoomId ? `?roomId=${encodeURIComponent(requestedRoomId)}` : ""}`;
+  if (!isAuthenticated) {
+    return (
+      <Navigate
+        to={`/login?redirect=${encodeURIComponent(redirectTarget)}&message=Sign%20in%20or%20create%20a%20guest%20account%20to%20book`}
+        replace
+      />
+    );
+  }
+  if (role !== "guest") return <Navigate to="/dashboard" replace />;
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    setSubmitting(true);
+    try {
+      const response = await createReservation({
+        roomId: Number(roomId),
+        checkIn,
+        checkOut,
+        guestsCount: Number(guestsCount),
+        notes,
+      });
+      setSuccess(
+        `${response.message} Booking reference: ${response.bookingCode}.`,
+      );
+      setSelfCheckInQrDataUrl(response.selfCheckInQrDataUrl || "");
+      setRoomId("");
+      setCheckIn("");
+      setCheckOut("");
+      setNotes("");
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Reservation could not be submitted.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <div>
-      <Header/>
-      {/* <!-- Booking Start --> */}
-      {/* <div
-        className="container-fluid booking pb-5 wow fadeIn"
-        data-wow-delay="0.1s"
-      >
+    <div className="container-xxl bg-white p-0">
+      <Header />
+      <main className="container-xxl py-5">
         <div className="container">
-          <div className="bg-white shadow" style={{ padding: "35px" }}>
-            <div className="row g-2">
-              <div className="col-md-10">
-                <div className="row g-2">
-                  <div className="col-md-3">
-                    <div
-                      className="date"
-                      id="date1"
-                      data-target-input="nearest"
-                    >
-                      <input
-                        type="text"
-                        className="form-control datetimepicker-input"
-                        placeholder="Check in"
-                        data-target="#date1"
-                        data-toggle="datetimepicker"
-                      />
-                    </div>
-                  </div>
-                  <div className="col-md-3">
-                    <div
-                      className="date"
-                      id="date2"
-                      data-target-input="nearest"
-                    >
-                      <input
-                        type="text"
-                        className="form-control datetimepicker-input"
-                        placeholder="Check out"
-                        data-target="#date2"
-                        data-toggle="datetimepicker"
-                      />
-                    </div>
-                  </div>
-                  <div className="col-md-3">
-                    <select className="form-select">
-                      <option selected>Adult</option>
-                      <option value="1">Adult 1</option>
-                      <option value="2">Adult 2</option>
-                      <option value="3">Adult 3</option>
-                    </select>
-                  </div>
-                  <div className="col-md-3">
-                    <select className="form-select">
-                      <option selected>Child</option>
-                      <option value="1">Child 1</option>
-                      <option value="2">Child 2</option>
-                      <option value="3">Child 3</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <div className="col-md-2">
-                <button className="btn btn-primary w-100">Submit</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div> */}
-      {/* <!-- Booking End -->
-
-
-        <!-- Booking Start --> */}
-      <div className="container-xxl py-5">
-        <div className="container">
-          <div className="text-center wow fadeInUp" data-wow-delay="0.1s">
+          <div className="text-center mb-5">
             <h6 className="section-title text-center text-primary text-uppercase">
               Room Booking
             </h6>
-            <h1 className="mb-5">
-              Book Link{" "}
-              <span className="text-primary text-uppercase">Luxury Room</span>
-            </h1>
+            <h1 className="mb-2">Reserve your stay</h1>
+            <p className="text-muted">
+              Choose a room and dates to confirm your reservation.
+            </p>
           </div>
-          <div className="row g-5">
-            <div className="col-lg-6">
-              <div className="row g-3">
-                <div className="col-6 text-end">
-                  <img
-                    className="img-fluid rounded w-75 wow zoomIn"
-                    data-wow-delay="0.1s"
-                    src={about1}
-                    style={{marginTop: '25%'}}
-                  />
-                </div>
-                <div className="col-6 text-start">
-                  <img
-                    className="img-fluid rounded w-100 wow zoomIn"
-                    data-wow-delay="0.3s"
-                    src={about2}
-                  />
-                </div>
-                <div className="col-6 text-end">
-                  <img
-                    className="img-fluid rounded w-50 wow zoomIn"
-                    data-wow-delay="0.5s"
-                    src={about3}
-                  />
-                </div>
-                <div className="col-6 text-start">
-                  <img
-                    className="img-fluid rounded w-75 wow zoomIn"
-                    data-wow-delay="0.7s"
-                    src={about4}
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="col-lg-6">
-              <div className="wow fadeInUp" data-wow-delay="0.2s">
-                <form>
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <div className="form-floating">
-                        <input
-                          type="text"
-                          className="form-control"
-                          id="name"
-                          placeholder="Your Name"
-                        />
-                        <label for="name">Your Name</label>
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="form-floating">
-                        <input
-                          type="email"
-                          className="form-control"
-                          id="email"
-                          placeholder="Your Email"
-                        />
-                        <label for="email">Your Email</label>
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div
-                        className="form-floating date"
-                        id="date3"
-                        data-target-input="nearest"
-                      >
-                        <input
-                          type="text"
-                          className="form-control datetimepicker-input"
-                          id="checkin"
-                          placeholder="Check In"
-                          data-target="#date3"
-                          data-toggle="datetimepicker"
-                        />
-                        <label for="checkin">Check In</label>
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div
-                        className="form-floating date"
-                        id="date4"
-                        data-target-input="nearest"
-                      >
-                        <input
-                          type="text"
-                          className="form-control datetimepicker-input"
-                          id="checkout"
-                          placeholder="Check Out"
-                          data-target="#date4"
-                          data-toggle="datetimepicker"
-                        />
-                        <label for="checkout">Check Out</label>
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="form-floating">
-                        <select className="form-select" id="select1">
-                          <option value="1">Adult 1</option>
-                          <option value="2">Adult 2</option>
-                          <option value="3">Adult 3</option>
-                        </select>
-                        <label for="select1">Select Adult</label>
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="form-floating">
-                        <select className="form-select" id="select2">
-                          <option value="1">Child 1</option>
-                          <option value="2">Child 2</option>
-                          <option value="3">Child 3</option>
-                        </select>
-                        <label for="select2">Select Child</label>
-                      </div>
-                    </div>
-                    <div className="col-12">
-                      <div className="form-floating">
-                        <select className="form-select" id="select3">
-                          <option value="1">Room 1</option>
-                          <option value="2">Room 2</option>
-                          <option value="3">Room 3</option>
-                        </select>
-                        <label for="select3">Select Link Room</label>
-                      </div>
-                    </div>
-                    <div className="col-12">
-                      <div className="form-floating">
-                        <textarea
-                          className="form-control"
-                          placeholder="Special Request"
-                          id="message"
-                          style={{height:'100px'}}
-                        ></textarea>
-                        <label for="message">Special Request</label>
-                      </div>
-                    </div>
-                    <div className="col-12">
-                      <button
-                        className="btn btn-primary w-100 py-3"
-                        type="submit"
-                      >
-                        Book Now
-                      </button>
-                    </div>
+          <div className="row justify-content-center">
+            <div className="col-lg-8 col-xl-7">
+              <form
+                className="bg-light p-4 p-md-5 rounded"
+                onSubmit={handleSubmit}
+              >
+                {error && (
+                  <div className="alert alert-danger" role="alert">
+                    {error}
                   </div>
-                </form>
-              </div>
+                )}
+                {success && (
+                  <div className="alert alert-success" role="status">
+                    <p className="mb-2">{success}</p>
+                    {selfCheckInQrDataUrl && (
+                      <div className="d-flex align-items-center gap-3 flex-wrap">
+                        <img
+                          src={selfCheckInQrDataUrl}
+                          width="128"
+                          height="128"
+                          alt="Booking self check-in QR code"
+                        />
+                        <span>
+                          Scan this code on arrival to review your booking and
+                          check in.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div className="row g-3">
+                  <div className="col-12">
+                    <label className="form-label" htmlFor="bookingRoom">
+                      Available room
+                    </label>
+                    <select
+                      id="bookingRoom"
+                      className="form-select"
+                      value={roomId}
+                      onChange={(event) => setRoomId(event.target.value)}
+                      required
+                      disabled={loading}
+                    >
+                      <option value="">
+                        {loading ? "Loading rooms..." : "Select a room"}
+                      </option>
+                      {rooms.map((room) => (
+                        <option key={room.room_id} value={room.room_id}>
+                          {room.room_number} - {room.room_type} ($
+                          {room.price_per_night}/night)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label" htmlFor="bookingCheckIn">
+                      Check-in
+                    </label>
+                    <input
+                      id="bookingCheckIn"
+                      className="form-control"
+                      type="date"
+                      value={checkIn}
+                      min={new Date().toISOString().slice(0, 10)}
+                      onChange={(event) => setCheckIn(event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label" htmlFor="bookingCheckOut">
+                      Check-out
+                    </label>
+                    <input
+                      id="bookingCheckOut"
+                      className="form-control"
+                      type="date"
+                      value={checkOut}
+                      min={checkIn || new Date().toISOString().slice(0, 10)}
+                      onChange={(event) => setCheckOut(event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="col-md-4">
+                    <label className="form-label" htmlFor="bookingGuests">
+                      Guests
+                    </label>
+                    <input
+                      id="bookingGuests"
+                      className="form-control"
+                      type="number"
+                      min="1"
+                      max={selectedRoom?.max_guests || 10}
+                      value={guestsCount}
+                      onChange={(event) => setGuestsCount(event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="col-md-8 d-flex align-items-end">
+                    <p className="mb-2 text-muted">
+                      Estimated total: <strong>${estimate.toFixed(2)}</strong>
+                    </p>
+                  </div>
+                  <div className="col-12">
+                    <label className="form-label" htmlFor="bookingNotes">
+                      Special requests
+                    </label>
+                    <textarea
+                      id="bookingNotes"
+                      className="form-control"
+                      rows="3"
+                      value={notes}
+                      onChange={(event) => setNotes(event.target.value)}
+                      maxLength={1000}
+                    />
+                  </div>
+                  <div className="col-12 d-flex align-items-center justify-content-between">
+                    <Link to="/" className="text-muted">
+                      Back to hotel
+                    </Link>
+                    <button
+                      className="btn btn-primary px-4 py-3"
+                      type="submit"
+                      disabled={submitting || loading || rooms.length === 0}
+                    >
+                      {submitting ? "Submitting..." : "Confirm Booking"}
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
           </div>
         </div>
-      </div>
-      {/* <!-- Booking End --> */}
-      <NewLetter/>
-      <Footer/>
+      </main>
+      <Footer />
     </div>
   );
 }

@@ -1,14 +1,14 @@
 import mysql from "mysql2/promise";
 
 const config = {
-  host: process.env.DB_HOST || "127.0.0.1 " || localhost,
+  host: process.env.DB_HOST || "127.0.0.1",
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  port: 8889,
+  port: Number(process.env.DB_PORT || 8889),
 };
 
-// create connection pool 
+// create connection pool
 const pool = mysql.createPool(config);
 
 (async () => {
@@ -27,7 +27,6 @@ const ensureParam = (params) => {
   // }
   // const isArray = Array.isArray(params);
   // const isObject = !isArray && typeof params ==="object";
-
   // if (!isArray && !isObject) {
   //   throw new Error("SQL parameters must be an array or object");
   // }
@@ -42,6 +41,25 @@ async function query(sql, params) {
 
   const [rows] = await pool.execute(sql, params);
   return rows;
+}
+
+export async function withTransaction(callback) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const execute = async (sql, params = []) => {
+      const [result] = await connection.execute(sql, params);
+      return result;
+    };
+    const result = await callback(execute);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 export default query;

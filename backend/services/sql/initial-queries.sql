@@ -332,15 +332,35 @@ COMMIT;
 
 
 
+CREATE TABLE IF NOT EXISTS `users` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `full_name` VARCHAR(100) NOT NULL,
+  `email` VARCHAR(150) NOT NULL,
+  `password` VARCHAR(255) NOT NULL,
+  `role` ENUM('admin', 'receptionist', 'guest', 'housekeeper') NOT NULL DEFAULT 'guest',
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_users_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE `guests` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `user_id` INT DEFAULT NULL,
   `full_name` VARCHAR(150) NOT NULL,
+  `id_number` VARCHAR(100) DEFAULT NULL,
   `phone_number` VARCHAR(50) NOT NULL,
   `email` VARCHAR(150) DEFAULT NULL,
+  `gender` VARCHAR(20) DEFAULT NULL,
+  `nationality` VARCHAR(100) DEFAULT NULL,
   `loyalty_points` INT(11) DEFAULT 0,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE `guests`
+  ADD UNIQUE KEY `uq_guests_user_id` (`user_id`),
+  ADD CONSTRAINT `fk_guests_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 CREATE TABLE `guest_documents` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -348,6 +368,8 @@ CREATE TABLE `guest_documents` (
   `id_type` VARCHAR(50) NOT NULL,
   `id_number` VARCHAR(100) NOT NULL,
   `document_path` VARCHAR(255) DEFAULT NULL, 
+  `id_card_front` VARCHAR(255) DEFAULT NULL,
+  `id_card_back` VARCHAR(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `id_number` (`id_number`),
   CONSTRAINT `fk_docs_guests` FOREIGN KEY (`guest_id`) REFERENCES `guests` (`id`) ON DELETE CASCADE
@@ -359,6 +381,11 @@ CREATE TABLE `bookings` (
   `guest_id` INT(11) NOT NULL,
   `room_id` INT(11) NOT NULL,
   `status` ENUM('Pending', 'Confirmed', 'Checked In', 'Checked Out', 'Cancelled') DEFAULT 'Confirmed',
+  `cancellation_reason` TEXT DEFAULT NULL,
+  `cancelled_at` DATETIME DEFAULT NULL,
+  `self_checkin_token_hash` CHAR(64) DEFAULT NULL,
+  `checkin_id_photo_path` VARCHAR(500) DEFAULT NULL,
+  `checked_in_at` DATETIME DEFAULT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `booking_code` (`booking_code`),
@@ -366,11 +393,40 @@ CREATE TABLE `bookings` (
   CONSTRAINT `fk_bookings_rooms` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS `reservations` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `guest_id` INT NOT NULL,
+  `booking_id` BIGINT DEFAULT NULL,
+  `room_id` INT NOT NULL,
+  `check_in` DATETIME NOT NULL,
+  `check_out` DATETIME NOT NULL,
+  `total_price` DECIMAL(10,2) NOT NULL,
+  `status` ENUM('pending', 'confirmed', 'checked_in', 'completed', 'cancelled') NOT NULL DEFAULT 'confirmed',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_reservations_room_dates` (`room_id`, `check_in`, `check_out`, `status`),
+  KEY `idx_reservations_booking` (`booking_id`),
+  CONSTRAINT `fk_reservations_guest`
+    FOREIGN KEY (`guest_id`) REFERENCES `guests` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `testimonials` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `guest_name` VARCHAR(100) NOT NULL,
+  `rating` TINYINT UNSIGNED NOT NULL,
+  `comment` TEXT NOT NULL,
+  `status` ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_testimonials_status_created` (`status`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE `booking_details` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
   `booking_id` INT(11) NOT NULL,
   `check_in` DATETIME NOT NULL,
   `check_out` DATETIME NOT NULL,
+  `guests_count` INT(11) NOT NULL DEFAULT 1,
   `special_requests` TEXT DEFAULT NULL,
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_details_bookings` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE

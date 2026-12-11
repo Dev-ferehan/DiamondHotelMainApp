@@ -1,11 +1,14 @@
+import "dotenv/config";
 import express from "express";
 import sanitize from "sanitize";
-import "dotenv/config";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
 
 import router from "./routes/index.js";
+import messageRouter from "./routes/message.route.js";
+import registerRouter from "./routes/register.route.js";
+import publicRouter from "./routes/public.route.js";
 
 import { errorHandler } from "./middleware/ErrorHandlerMiddleware.js";
 
@@ -21,6 +24,9 @@ app.use(sanitize.middleware);
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
+app.use("/api", registerRouter);
+app.use("/api", publicRouter);
+app.use("/api", messageRouter);
 app.use("/api/admin", router);
 
 app.use(errorHandler);

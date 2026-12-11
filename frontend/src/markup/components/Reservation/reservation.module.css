@@ -1,8 +1,8 @@
-
 /* Main Content */
 .mainContent {
   flex-grow: 1;
   padding: 24px;
+  min-width: 0;
   overflow-x: hidden;
 }
 
@@ -16,7 +16,7 @@
 }
 
 .badgeCustom {
-  background-color:rgb(254, 161, 22) ;
+  background-color: rgb(254, 161, 22);
   color: #1a1a1a;
   font-weight: 600;
   padding: 4px 10px;
@@ -60,11 +60,94 @@
   border-radius: 10px;
 }
 
+.idImageButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.idPlaceholder {
+  display: grid;
+  height: 130px;
+  place-items: center;
+  border: 1px dashed #cbd2d9;
+  border-radius: 10px;
+  color: #687582;
+  font-size: 0.85rem;
+}
+
+.toast {
+  position: fixed;
+  z-index: 1055;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  max-width: min(28rem, calc(100vw - 2rem));
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #a8d8c0;
+  border-left: 4px solid #188451;
+  border-radius: 6px;
+  background: #f1fbf5;
+  color: #174c34;
+  box-shadow: 0 8px 24px rgba(20, 42, 31, 0.16);
+}
+
+.toast button,
+.previewClose {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.previewOverlay {
+  position: fixed;
+  z-index: 1060;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 3rem;
+  background: rgba(9, 15, 18, 0.92);
+  cursor: zoom-out;
+}
+
+.previewOverlay img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.previewClose {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  color: #fff;
+  cursor: pointer;
+}
+
 .tableImg {
   width: 44px;
   height: 44px;
   object-fit: cover;
   border-radius: 8px;
+}
+
+@media (max-width: 575.98px) {
+  .mainContent {
+    padding: 12px;
+  }
+
+  .cardCustom {
+    padding: 14px;
+    border-radius: 10px;
+  }
 }
 /* .tbody-click:hover {
   cursor: pointer;

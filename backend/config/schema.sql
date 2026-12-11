@@ -243,9 +243,10 @@ CREATE INDEX idx_inventory_search ON inventory_items(item_name, category_id);
 CREATE TABLE IF NOT EXISTS `users` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
   `full_name` VARCHAR(100) NOT NULL,
-  `email` VARCHAR(100) NOT NULL UNIQUE,
+    `email` VARCHAR(150) NOT NULL UNIQUE,
   `password` VARCHAR(255) NOT NULL,
-  `role` ENUM('admin', 'receptionist') NOT NULL DEFAULT 'receptionist'
+    `role` ENUM('admin', 'receptionist', 'guest', 'housekeeper') NOT NULL DEFAULT 'guest',
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `staff_profiles` (
@@ -253,7 +254,7 @@ CREATE TABLE IF NOT EXISTS `staff_profiles` (
   `user_id` INT NOT NULL UNIQUE,
   `phone_number` VARCHAR(20) NOT NULL,
   `address` VARCHAR(255) DEFAULT NULL,
-  `gender` ENUM('Male', 'Female') DEFAULT NULL,
+    `gender` ENUM('Male', 'Female', 'Other') DEFAULT NULL,
   FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

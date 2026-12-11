@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import styles from "./addroom.module.css";
 import { Link } from "react-router-dom";
-// import { updateRoomService } from "../../../services/RoomService.js";
+import { addRoomService } from "../../../services/RoomService.js";
+import { uploadImagesService } from "../../../services/Upload.service.js";
 
 const EditRoom = ({ isOpen = true, onClose, initialData }) => {
   const [error, setErrors] = useState({});
@@ -83,21 +84,27 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
       // Feature IDs ማስተካከያ
       if (initialData.feature_ids) {
         Object.keys(featureIdMap).forEach((key) => {
-          existingFeatures[key] = initialData.feature_ids.includes(featureIdMap[key]);
+          existingFeatures[key] = initialData.feature_ids.includes(
+            featureIdMap[key],
+          );
         });
       }
 
       // Facility IDs ማስተካከያ
       if (initialData.facility_ids) {
         Object.keys(facilityIdMap).forEach((key) => {
-          existingFacilities[key] = initialData.facility_ids.includes(facilityIdMap[key]);
+          existingFacilities[key] = initialData.facility_ids.includes(
+            facilityIdMap[key],
+          );
         });
       }
 
       // Amenity IDs ማስተካከያ
       if (initialData.amenity_ids) {
         Object.keys(amenityIdMap).forEach((key) => {
-          existingAmenities[key] = initialData.amenity_ids.includes(amenityIdMap[key]);
+          existingAmenities[key] = initialData.amenity_ids.includes(
+            amenityIdMap[key],
+          );
         });
       }
 
@@ -212,7 +219,11 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
     if (!data.room_number || String(data.room_number).trim() === "") {
       errors.room_number = "Room Number/Name is required";
     }
-    if (!data.price_per_night || isNaN(data.price_per_night) || Number(data.price_per_night) <= 0) {
+    if (
+      !data.price_per_night ||
+      isNaN(data.price_per_night) ||
+      Number(data.price_per_night) <= 0
+    ) {
       errors.price_per_night = "Base Price/Night must be greater than 0";
     }
     if (!data.size_m2 || isNaN(data.size_m2) || Number(data.size_m2) <= 0) {
@@ -221,7 +232,11 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
     if (!data.bed_type || data.bed_type.trim() === "") {
       errors.bed_type = "Bed Type is required";
     }
-    if (!data.max_guests || isNaN(data.max_guests) || Number(data.max_guests) <= 0) {
+    if (
+      !data.max_guests ||
+      isNaN(data.max_guests) ||
+      Number(data.max_guests) <= 0
+    ) {
       errors.max_guests = "Number of Guests must be greater than 0";
     }
     return {
@@ -241,7 +256,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
 
     try {
       let uploadedImages = [];
-      const newFilesToUpload = selectedImages.filter((img) => img.file !== null);
+      const newFilesToUpload = selectedImages.filter(
+        (img) => img.file !== null,
+      );
       const existingImages = selectedImages.filter((img) => img.file === null);
 
       // አዳዲስ ምስሎች ካሉ ብቻ Upload ማድረግ
@@ -251,15 +268,10 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
           uploadFormData.append("images", image.file);
         });
 
-        const uploadResponse = await fetch("http://localhost:8000/api/admin/upload", {
-          method: "POST",
-          body: uploadFormData,
-        });
-
-        if (!uploadResponse.ok) throw new Error("Image upload failed");
-
-        const uploadData = await uploadResponse.json();
-        if (!uploadData.success) throw new Error(uploadData.message || "Image upload failed");
+        const uploadData = await uploadImagesService(
+          uploadFormData,
+          "/api/admin/upload",
+        );
 
         const newlyUploaded = uploadData.images.map((img) => ({
           image_url: img.image_url,
@@ -267,7 +279,10 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
         }));
 
         uploadedImages = [
-          ...existingImages.map((img) => ({ image_url: img.preview, is_primary: img.is_primary })),
+          ...existingImages.map((img) => ({
+            image_url: img.preview,
+            is_primary: img.is_primary,
+          })),
           ...newlyUploaded,
         ];
       } else {
@@ -287,8 +302,7 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
         images: uploadedImages,
       };
 
-      // API Call - UPDATE ROOM
-      const response = await updateRoomService(formData.id || initialData.id, finalRoomData);
+      const response = await addRoomService(finalRoomData);
       setMessage(response?.message || "Room updated successfully!");
     } catch (error) {
       console.error("Error updating room:", error);
@@ -301,7 +315,12 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
       <div className={styles["modal-card"]}>
         <div className={styles["modal-header"]}>
           <h2>Edit Room</h2>
-          <Link to="/room" type="button" className={styles["close-btn"]} onClick={onClose}>
+          <Link
+            to="/room"
+            type="button"
+            className={styles["close-btn"]}
+            onClick={onClose}
+          >
             &times;
           </Link>
         </div>
@@ -312,7 +331,11 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
           <div className={styles["form-grid"]}>
             <div className={styles["form-group"]}>
               <label htmlFor="room_type">Room Type</label>
-              <select id="room_type" value={formData.room_type} onChange={handleChange}>
+              <select
+                id="room_type"
+                value={formData.room_type}
+                onChange={handleChange}
+              >
                 <option value="Deluxe Room">Deluxe Room</option>
                 <option value="Standard Room">Standard Room</option>
                 <option value="Suite">Suite</option>
@@ -329,7 +352,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 onChange={handleChange}
               />
               {error.price_per_night && (
-                <span style={{ color: "red", fontSize: "12px" }}>{error.price_per_night}</span>
+                <span style={{ color: "red", fontSize: "12px" }}>
+                  {error.price_per_night}
+                </span>
               )}
             </div>
           </div>
@@ -345,14 +370,20 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
               onChange={handleChange}
             />
             {error.room_number && (
-              <span style={{ color: "red", fontSize: "12px" }}>{error.room_number}</span>
+              <span style={{ color: "red", fontSize: "12px" }}>
+                {error.room_number}
+              </span>
             )}
           </div>
 
           <div className={styles["form-group"]}>
             <label>Availability</label>
             <div className={styles["toggle-container"]}>
-              <select id="status" value={formData.status} onChange={handleChange}>
+              <select
+                id="status"
+                value={formData.status}
+                onChange={handleChange}
+              >
                 <option value="Available">Available</option>
                 <option value="Occupied">Occupied</option>
                 <option value="Maintenance">Maintenance</option>
@@ -383,13 +414,19 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 onChange={handleChange}
               />
               {error.size_m2 && (
-                <span style={{ color: "red", fontSize: "12px" }}>{error.size_m2}</span>
+                <span style={{ color: "red", fontSize: "12px" }}>
+                  {error.size_m2}
+                </span>
               )}
             </div>
 
             <div className={styles["form-group"]}>
               <label htmlFor="bed_type">Bed Type</label>
-              <select id="bed_type" value={formData.bed_type} onChange={handleChange}>
+              <select
+                id="bed_type"
+                value={formData.bed_type}
+                onChange={handleChange}
+              >
                 <option value="king">King Bed</option>
                 <option value="queen">Queen Bed</option>
                 <option value="twin">Twin Bed</option>
@@ -399,7 +436,11 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
 
             <div className={styles["form-group"]}>
               <label htmlFor="max_guests">Number of Guests</label>
-              <select id="max_guests" value={formData.max_guests} onChange={handleChange}>
+              <select
+                id="max_guests"
+                value={formData.max_guests}
+                onChange={handleChange}
+              >
                 <option value="1">1</option>
                 <option value="2">2</option>
                 <option value="3">3</option>
@@ -461,7 +502,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
           </div>
 
           {/* Features, Facilities & Amenities */}
-          <div className={styles["section-title"]}>Features, Facilities & Amenities</div>
+          <div className={styles["section-title"]}>
+            Features, Facilities & Amenities
+          </div>
           <div className={styles["checkbox-grid"]}>
             <div>
               <div className={styles["checkbox-column-title"]}>Features</div>
@@ -469,7 +512,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.features.DedicatedWorkDesk}
-                  onChange={() => handleCheckboxChange("features", "DedicatedWorkDesk")}
+                  onChange={() =>
+                    handleCheckboxChange("features", "DedicatedWorkDesk")
+                  }
                 />
                 Dedicated work desk
               </label>
@@ -477,7 +522,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.features.spaciousLayout}
-                  onChange={() => handleCheckboxChange("features", "spaciousLayout")}
+                  onChange={() =>
+                    handleCheckboxChange("features", "spaciousLayout")
+                  }
                 />
                 Spacious Layout
               </label>
@@ -486,7 +533,10 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                   type="checkbox"
                   checked={formData.features.CityViewOceanViewGardenView}
                   onChange={() =>
-                    handleCheckboxChange("features", "CityViewOceanViewGardenView")
+                    handleCheckboxChange(
+                      "features",
+                      "CityViewOceanViewGardenView",
+                    )
                   }
                 />
                 City view / Ocean view / Garden view
@@ -495,7 +545,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.features.privateBalcony}
-                  onChange={() => handleCheckboxChange("features", "privateBalcony")}
+                  onChange={() =>
+                    handleCheckboxChange("features", "privateBalcony")
+                  }
                 />
                 Private balcony / Terrace
               </label>
@@ -515,7 +567,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.facilities.MiniFridgeMiniBar}
-                  onChange={() => handleCheckboxChange("facilities", "MiniFridgeMiniBar")}
+                  onChange={() =>
+                    handleCheckboxChange("facilities", "MiniFridgeMiniBar")
+                  }
                 />
                 Mini-fridge / Mini-bar
               </label>
@@ -523,7 +577,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.facilities.airConditioning}
-                  onChange={() => handleCheckboxChange("facilities", "airConditioning")}
+                  onChange={() =>
+                    handleCheckboxChange("facilities", "airConditioning")
+                  }
                 />
                 Air conditioning
               </label>
@@ -531,7 +587,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.facilities.Hairdryer}
-                  onChange={() => handleCheckboxChange("facilities", "Hairdryer")}
+                  onChange={() =>
+                    handleCheckboxChange("facilities", "Hairdryer")
+                  }
                 />
                 Hairdryer
               </label>
@@ -543,7 +601,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.amenities.complimentaryWater}
-                  onChange={() => handleCheckboxChange("amenities", "complimentaryWater")}
+                  onChange={() =>
+                    handleCheckboxChange("amenities", "complimentaryWater")
+                  }
                 />
                 Complimentary bottled water
               </label>
@@ -551,14 +611,18 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
                 <input
                   type="checkbox"
                   checked={formData.amenities.toiletries}
-                  onChange={() => handleCheckboxChange("amenities", "toiletries")}
+                  onChange={() =>
+                    handleCheckboxChange("amenities", "toiletries")
+                  }
                 />
                 Luxury toiletries
               </label>
             </div>
           </div>
 
-          {message && <div style={{ color: "green", padding: "8px" }}>{message}</div>}
+          {message && (
+            <div style={{ color: "green", padding: "8px" }}>{message}</div>
+          )}
 
           <div className={styles["modal-footer"]}>
             <Link
@@ -569,7 +633,10 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
             >
               Cancel
             </Link>
-            <button type="submit" className={`${styles.btn} ${styles["btn-confirm"]}`}>
+            <button
+              type="submit"
+              className={`${styles.btn} ${styles["btn-confirm"]}`}
+            >
               Update Room
             </button>
           </div>

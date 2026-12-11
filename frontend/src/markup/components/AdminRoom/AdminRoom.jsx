@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import { Link } from "react-router-dom";
 import styles from "./adminRoom.module.css";
 import { getRoomTypeService } from "../../../services/RoomService.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 function AdminRoom() {
+  const { role } = useAuth();
+  const canManageRooms = role === "admin";
   const [rooms, setRooms] = useState([]);
   const [selectedRoom, setSelectedRoom] = useState(null);
+  const [roomTypeFilter, setRoomTypeFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -14,8 +17,7 @@ function AdminRoom() {
     const fetchRooms = async () => {
       try {
         const response = await getRoomTypeService();
-        console.log(response.rooms);
-        const data = response.rooms;
+        const data = Array.isArray(response.rooms) ? response.rooms : [];
 
         setRooms(data);
 
@@ -33,6 +35,13 @@ function AdminRoom() {
     fetchRooms();
   }, []);
 
+  const roomTypes = [
+    ...new Set(rooms.map((room) => room.room_type).filter(Boolean)),
+  ];
+  const filteredRooms = rooms.filter(
+    (room) => !roomTypeFilter || room.room_type === roomTypeFilter,
+  );
+
   if (loading) {
     return <div className="text-center p-5">Loading...</div>;
   }
@@ -44,57 +53,48 @@ function AdminRoom() {
     <div>
       <div className={styles["main-content"]}>
         {/* Header Section */}
-        <div className="d-flex justify-content-end align-items-center mb-3">
-          <div className="d-flex align-items-center gap-3">
-            <div className="d-flex align-items-center gap-2">
-              <img
-                src="https://i.pravatar.cc/100?img=12"
-                className="rounded-circle"
-                width="36"
-                height="36"
-                alt="Admin"
-              />
-              <div>
-                <div className="fw-bold" style={{ fontSize: "0.85rem" }}>
-                  Jaylon Dorwart
-                </div>
-                <div className="text-muted" style={{ fontSize: "0.75rem" }}>
-                  Admin
-                </div>
-              </div>
-            </div>
-            <i
-              className={`bi bi-gear fs-5 text-muted ${styles["cursor-pointer"]}`}
-            ></i>
-            <i
-              className={`bi bi-bell fs-5 text-muted ${styles["cursor-pointer"]}`}
-            ></i>
-          </div>
+        <div className="d-flex align-items-center mb-3">
+          <h1 className="admin-page-title">Rooms</h1>
         </div>
 
         {/* Action Controls */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mb-3">
           <div className="d-flex gap-2">
-            <button
-              className={`btn ${styles["btn-filter-dropdown"]} px-3 py-1`}
+            <select
+              className={`form-select ${styles["btn-filter-dropdown"]}`}
+              value={roomTypeFilter}
+              onChange={(event) => {
+                const filter = event.target.value;
+                setRoomTypeFilter(filter);
+                const nextRoom = rooms.find(
+                  (room) => !filter || room.room_type === filter,
+                );
+                if (nextRoom) setSelectedRoom(nextRoom);
+              }}
+              aria-label="Filter rooms by type"
             >
-              Type <i className="bi bi-chevron-down ms-1"></i>
-            </button>
+              <option value="">All room types</option>
+              {roomTypes.map((roomType) => (
+                <option key={roomType}>{roomType}</option>
+              ))}
+            </select>
           </div>
-          <Link
-            to="/add-room"
-            className={`btn ${styles["btn-lime"]} px-3 py-1 fw-bold`}
-            style={{ fontSize: "0.85rem" }}
-          >
-            + Add Room
-          </Link>
+          {canManageRooms && (
+            <Link
+              to="/add-room"
+              className={`btn ${styles["btn-lime"]} px-3 py-1 fw-bold`}
+              style={{ fontSize: "0.85rem" }}
+            >
+              + Add Room
+            </Link>
+          )}
         </div>
 
         {/* Content Layout */}
         <div className="row g-3">
           {/* Left Column - Room List */}
-          <div className="col-md-5">
-            {rooms.map((room) => {
+          <div className="col-12 col-lg-5">
+            {filteredRooms.map((room) => {
               const isSelected =
                 selectedRoom &&
                 room &&
@@ -103,14 +103,16 @@ function AdminRoom() {
 
               return (
                 <div
-                  key={room.id}
+                  key={room.room_id ?? room.id}
                   onClick={() => setSelectedRoom(room)}
                   className={`${styles["room-card"]} ${
                     isSelected ? styles["active"] : ""
                   }`}
                 >
                   <div className="d-flex justify-content-between align-items-start mb-2">
-                    <h6 className="fw-bold mb-0">{room?.room_type}</h6>
+                    <h2 className="admin-section-title mb-0">
+                      {room?.room_type}
+                    </h2>
                     <span className={styles[`badge-${room?.room_status}`]}>
                       {room?.room_status}
                     </span>
@@ -121,8 +123,8 @@ function AdminRoom() {
                   >
                     {room?.short_description}
                   </p>
-                  <div className="fw-bold fs-5 text-dark">
-                    ${room?.price_per_night}/Night
+                  <div className="fw-bold fs-8 text-dark">
+                    ${room?.price_per_night}/night
                   </div>
                 </div>
               );
@@ -130,7 +132,7 @@ function AdminRoom() {
           </div>
 
           {/* Right Column - Selected Room Details */}
-          <div className="col-md-7">
+          <div className="col-12 col-lg-7">
             {selectedRoom ?
               <div className={styles["detail-card"]}>
                 <div className="d-flex justify-content-between align-items-start mb-2">
@@ -139,7 +141,9 @@ function AdminRoom() {
                       Room Detail
                     </span>
                     <div className="d-flex align-items-center gap-2">
-                      <h4 className="fw-bold m-0">{selectedRoom?.room_type}</h4>
+                      <h2 className="admin-section-title">
+                        {selectedRoom?.room_type}
+                      </h2>
                       <span
                         className={styles[`badge-${selectedRoom?.room_status}`]}
                       >
@@ -147,17 +151,19 @@ function AdminRoom() {
                       </span>
                     </div>
                     <small className="text-muted">
-                      Occupied:{" "}
-                      <strong>18/{selectedRoom?.total_rooms} Rooms</strong>
+                      Room number: <strong>{selectedRoom?.room_number}</strong>
                     </small>
                   </div>
-                  <Link
-                    to="/edit-room"
-                    className={`btn ${styles["btn-lime"]} btn-sm px-3 fw-bold`}
-                    style={{ fontSize: "0.85rem" }}
-                  >
-                    Edit
-                  </Link>
+                  {canManageRooms && (
+                    <Link
+                      to="/edit-room"
+                      state={{ room: selectedRoom }}
+                      className={`btn ${styles["btn-lime"]} btn-sm px-3 fw-bold`}
+                      style={{ fontSize: "0.85rem" }}
+                    >
+                      Edit
+                    </Link>
+                  )}
                 </div>
 
                 {/* Image Gallery */}
@@ -168,7 +174,7 @@ function AdminRoom() {
 
                   return (
                     <div className="row g-2 my-3">
-                      <div className="col-9">
+                      <div className="col-12 col-md-9">
                         <img
                           src={
                             mainImage ||
@@ -185,7 +191,7 @@ function AdminRoom() {
                         />
                       </div>
 
-                      <div className="col-3 d-flex flex-column gap-2">
+                      <div className="col-12 col-md-3 d-flex flex-row flex-md-column gap-2">
                         {imageList.slice(1, 4).map((imgUrl, idx) => (
                           <img
                             key={idx}
@@ -200,13 +206,6 @@ function AdminRoom() {
                             }}
                           />
                         ))}
-
-                        <button
-                          className={`btn ${styles["btn-lime"]} btn-sm w-100 fw-bold mt-auto`}
-                          style={{ fontSize: "0.75rem" }}
-                        >
-                          View All
-                        </button>
                       </div>
                     </div>
                   );
@@ -304,33 +303,6 @@ function AdminRoom() {
                 </div>
               </div>
             : <div className="text-center p-5 text-muted">empty room!</div>}
-          </div>
-        </div>
-
-        {/* Footer Section */}
-        <div
-          className="d-flex justify-content-between align-items-center mt-4 text-muted"
-          style={{ fontSize: "0.8rem" }}
-        >
-          <div>
-            <Link to="#" className="text-muted text-decoration-none">
-              Privacy Policy
-            </Link>{" "}
-            &nbsp;|&nbsp;{" "}
-            <Link to="#" className="text-muted text-decoration-none">
-              Terms and conditions
-            </Link>{" "}
-            &nbsp;|&nbsp;{" "}
-            <Link to="#" className="text-muted text-decoration-none">
-              Contact
-            </Link>
-          </div>
-          <div className="d-flex gap-2 fs-6">
-            <i className="bi bi-facebook"></i>
-            <i className="bi bi-twitter-x"></i>
-            <i className="bi bi-instagram"></i>
-            <i className="bi bi-youtube"></i>
-            <i className="bi bi-linkedin"></i>
           </div>
         </div>
       </div>

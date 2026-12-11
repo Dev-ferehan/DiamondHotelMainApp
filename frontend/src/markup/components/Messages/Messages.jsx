@@ -1,288 +1,384 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import styles from "./messages.module.css";
-import { 
-  messagesService, 
+import avatar from "../../../assets/img/profile-icon.png" ;
+import {
   getMessagesBetweenUsersService,
-  sendMessageService
+  messagesService,
+  sendMessageService,
 } from "../../../services/Messages.service.js";
 
+const readStoredUserId = () => {
+  try {
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
+    return user.id || user.user_id || null;
+  } catch {
+    return null;
+  }
+};
+
+const getApiError = (error, fallback) =>
+  error.response?.data?.message || error.message || fallback;
+
 function Messages() {
-  const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-  const currentUserId = storedUser.id || storedUser.user_id;
+  const currentUserId = readStoredUserId();
   const [selectedUser, setSelectedUser] = useState(null);
   const [newMessageText, setNewMessageText] = useState("");
   const [sidebarSearch, setSidebarSearch] = useState("");
   const [conversations, setConversations] = useState([]);
   const [allMessages, setAllMessages] = useState({});
   const [showMobileChat, setShowMobileChat] = useState(false);
-
+  const [loadingConversations, setLoadingConversations] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [sendError, setSendError] = useState("");
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
-    const fetchConversations = async () => {
+    let active = true;
+    let timeoutId;
+
+    const refreshConversations = async () => {
       try {
         const response = await messagesService();
-        if (response && response.data) {
-          setConversations(response.data);
-          if (response.data.length > 0 && !selectedUser) {
-            setSelectedUser(response.data[0]);
-          }
+        if (!active) return;
+        const nextConversations =
+          Array.isArray(response.data) ? response.data : [];
+        setConversations(nextConversations);
+        setSelectedUser((current) => {
+          if (!current) return nextConversations[0] || null;
+          return (
+            nextConversations.find(
+              (conversation) =>
+                String(conversation.user_id) === String(current.user_id),
+            ) || current
+          );
+        });
+        setError("");
+      } catch (requestError) {
+        if (active) {
+          setError(
+            getApiError(requestError, "Conversations could not be loaded."),
+          );
         }
-      } catch (error) {
-        console.error("Error fetching conversations:", error);
+      } finally {
+        if (active) setLoadingConversations(false);
+        if (active) timeoutId = window.setTimeout(refreshConversations, 4000);
       }
     };
 
-    fetchConversations();
+    refreshConversations();
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
   }, []);
 
+  const selectedUserId = selectedUser?.user_id;
+
   useEffect(() => {
-    const fetchMessagesBetweenUsers = async () => {
-      if (!selectedUser || !selectedUser.user_id) return;
+    if (!selectedUserId) return undefined;
 
+    let active = true;
+    let timeoutId;
+    const refreshMessages = async () => {
       try {
-        const receiverId = selectedUser.user_id;
-        const response = await getMessagesBetweenUsersService(receiverId);
-
-        if (response && response.data) {
-          const list = Array.isArray(response.data) ? response.data : [response.data];
-          setAllMessages((prev) => ({
-            ...prev,
-            [receiverId]: list,
-          }));
+        const response = await getMessagesBetweenUsersService(selectedUserId);
+        if (!active) return;
+        const nextMessages = Array.isArray(response.data) ? response.data : [];
+        setAllMessages((previous) => {
+          const existing = previous[selectedUserId] || [];
+          const unchanged =
+            existing.length === nextMessages.length &&
+            existing.every(
+              (message, index) => message.id === nextMessages[index]?.id,
+            );
+          return unchanged ? previous : (
+              { ...previous, [selectedUserId]: nextMessages }
+            );
+        });
+        setError("");
+      } catch (requestError) {
+        if (active) {
+          setError(getApiError(requestError, "Messages could not be loaded."));
+          setAllMessages((previous) =>
+            Object.prototype.hasOwnProperty.call(previous, selectedUserId) ?
+              previous
+            : { ...previous, [selectedUserId]: [] },
+          );
         }
-      } catch (error) {
-        console.error("Error fetching chat messages:", error);
+      } finally {
+        if (active) timeoutId = window.setTimeout(refreshMessages, 2500);
       }
     };
 
-    fetchMessagesBetweenUsers();
-  }, [selectedUser]);
+    refreshMessages();
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [selectedUserId]);
 
-  const currentMessages = selectedUser?.user_id
-    ? allMessages[selectedUser.user_id] || []
-    : [];
+  const currentMessages =
+    selectedUserId ? allMessages[selectedUserId] || [] : [];
+  const hasLoadedSelectedThread =
+    selectedUserId != null &&
+    Object.prototype.hasOwnProperty.call(allMessages, selectedUserId);
+  const lastMessageId = currentMessages.at(-1)?.id;
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [currentMessages]);
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+    });
+  }, [selectedUserId, currentMessages.length, lastMessageId]);
 
-  const handleSelectUser = (chat) => {
-    setSelectedUser(chat);
+  const handleSelectUser = (conversation) => {
+    setSelectedUser(conversation);
     setShowMobileChat(true);
   };
 
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!newMessageText.trim() || !selectedUser) return;
+  const handleSendMessage = async (event) => {
+    event.preventDefault();
+    const text = newMessageText.trim();
+    if (!text || !selectedUserId || sending) return;
 
-    const selectedId = selectedUser.user_id;
-    const textToSend = newMessageText.trim();
-    setNewMessageText("");
-
+    setSending(true);
+    setSendError("");
     try {
-      const response = await sendMessageService(selectedId, textToSend);
-
-      if (response && response.data) {
-        const sentMsg = response.data;
-
-        setAllMessages((prev) => ({
-          ...prev,
-          [selectedId]: [...(prev[selectedId] || []), sentMsg],
-        }));
-
-        setConversations((prevList) =>
-          prevList.map((chat) => {
-            if (chat.user_id === selectedId) {
-              return {
-                ...chat,
-                last_message: textToSend,
-                last_message_time: sentMsg.created_at || new Date().toISOString(),
-              };
-            }
-            return chat;
-          })
-        );
+      const response = await sendMessageService(selectedUserId, text);
+      const sentMessage = response.data;
+      if (!sentMessage?.id) {
+        throw new Error("The server did not confirm the sent message.");
       }
-    } catch (error) {
-      console.error("Error sending message:", error);
+
+      setAllMessages((previous) => {
+        const existing = previous[selectedUserId] || [];
+        return {
+          ...previous,
+          [selectedUserId]:
+            existing.some((message) => message.id === sentMessage.id) ? existing
+            : [...existing, sentMessage],
+        };
+      });
+      setConversations((previous) => {
+        const currentConversation =
+          previous.find(
+            (item) => String(item.user_id) === String(selectedUserId),
+          ) || selectedUser;
+        const updatedConversation = {
+          ...currentConversation,
+          last_message: text,
+          last_message_time: sentMessage.created_at,
+          unread_count: 0,
+        };
+        return [
+          updatedConversation,
+          ...previous.filter(
+            (item) => String(item.user_id) !== String(selectedUserId),
+          ),
+        ];
+      });
+      setSelectedUser((current) =>
+        current ?
+          {
+            ...current,
+            last_message: text,
+            last_message_time: sentMessage.created_at,
+          }
+        : current,
+      );
+      setNewMessageText("");
+    } catch (requestError) {
+      setSendError(getApiError(requestError, "Message could not be sent."));
+    } finally {
+      setSending(false);
     }
   };
 
-  const formatTime = (timeString) => {
-    if (!timeString) return "";
-    const date = new Date(timeString);
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const formatTime = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
   };
 
-  const filteredConversations = conversations.filter((chat) =>
-    chat.full_name?.toLowerCase().includes(sidebarSearch.toLowerCase())
+  const filteredConversations = conversations.filter((conversation) =>
+    conversation.full_name?.toLowerCase().includes(sidebarSearch.toLowerCase()),
   );
 
   return (
     <div className={styles["content-area"]}>
-      <h3 className="fw-bold m-3 text-dark">Messages</h3>
+      <h1 className="admin-page-title m-3">Messages</h1>
 
-      <div className="p-3 flex-grow-1 d-flex flex-direction-column">
+      <div className="p-3 flex-grow-1 d-flex flex-column">
+        {error && (
+          <div className="alert alert-danger" role="alert">
+            {error}
+          </div>
+        )}
         <div className={styles["chat-card"]}>
           <div className={styles["chat-row"]}>
-            {/* SIDEBAR */}
-            <div
-              className={`col-12 col-md-4 ${styles["chat-sidebar"]} p-3 ${
+            <aside
+              className={`col-12 col-lg-4 ${styles["chat-sidebar"]} p-3 ${
                 showMobileChat ? styles["hide-on-mobile"] : ""
               }`}
+              aria-label="Conversations"
             >
               <div className="d-flex gap-2 mb-3">
                 <input
-                  type="text"
+                  type="search"
                   className={`form-control ${styles["search-box"]}`}
                   placeholder="Search name or chat..."
                   value={sidebarSearch}
-                  onChange={(e) => setSidebarSearch(e.target.value)}
+                  onChange={(event) => setSidebarSearch(event.target.value)}
+                  aria-label="Search conversations"
                 />
-                <button className={`btn ${styles["filter-btn"]}`}>
-                  <i className="bi bi-funnel-fill"></i>
-                </button>
               </div>
 
               <div className={styles["chat-list"]}>
-                {filteredConversations.length === 0 ? (
-                  <div className="text-center p-3 text-muted">
-                    No conversations found
+                {loadingConversations && conversations.length === 0 ?
+                  <div className="text-center p-3 text-muted" role="status">
+                    Loading conversations...
                   </div>
-                ) : (
-                  filteredConversations.map((chat) => {
-                    const isActive = selectedUser?.user_id === chat.user_id;
+                : filteredConversations.length === 0 ?
+                  <div className="text-center p-3 text-muted">
+                    No conversations found.
+                  </div>
+                : filteredConversations.map((conversation) => {
+                    const isActive =
+                      String(selectedUserId) === String(conversation.user_id);
                     return (
-                      <div
-                        key={chat.user_id}
+                      <button
+                        type="button"
+                        key={conversation.user_id}
                         className={`${styles["chat-item"]} ${
                           isActive ? styles["active"] : ""
-                        } d-flex align-items-center gap-2`}
-                        onClick={() => handleSelectUser(chat)}
-                        style={{ cursor: "pointer" }}
+                        } d-flex align-items-center gap-2 w-100 text-start`}
+                        onClick={() => handleSelectUser(conversation)}
+                        aria-pressed={isActive}
                       >
                         <img
-                          src={chat.avatar || "/default-avatar.png"}
-                          className={styles["avatar"]}
-                          alt={chat.full_name}
+                          src= {avatar}
+                          className={styles.avatar}
+                          alt=""
                         />
-                        <div className="flex-grow-1 min-w-0">
-                          <div className="d-flex justify-content-between">
-                            <h6 className="mb-0 fw-bold text-truncate">
-                              {chat.full_name}
-                            </h6>
+                        <span className={`flex-grow-1 ${styles.minWidthZero}`}>
+                          <span className="d-flex justify-content-between gap-2">
+                            <span className="fw-bold text-truncate">
+                              {conversation.full_name}
+                            </span>
                             <small className="text-muted">
-                              {formatTime(chat.last_message_time)}
+                              {formatTime(conversation.last_message_time)}
                             </small>
-                          </div>
-                          <div className="d-flex justify-content-between align-items-center mt-1">
+                          </span>
+                          <span className="d-flex justify-content-between align-items-center gap-2 mt-1">
                             <small className="text-muted text-truncate">
-                              {chat.last_message}
+                              {conversation.last_message ||
+                                "Start a conversation"}
                             </small>
-                            {chat.unread_count > 0 && (
+                            {Number(conversation.unread_count) > 0 && (
                               <span className={styles["badge-unread"]}>
-                                {chat.unread_count}
+                                {conversation.unread_count}
                               </span>
                             )}
-                          </div>
-                        </div>
-                      </div>
+                          </span>
+                        </span>
+                      </button>
                     );
                   })
-                )}
+                }
               </div>
-            </div>
+            </aside>
 
-            {/* MAIN CHAT AREA */}
-            <div
-              className={`col-12 col-md-8 ${styles["chat-main"]} ${
+            <section
+              className={`col-12 col-lg-8 ${styles["chat-main"]} ${
                 !showMobileChat ? styles["hide-on-mobile"] : ""
               }`}
+              aria-label="Chat messages"
             >
-              {selectedUser ? (
+              {selectedUser ?
                 <>
-                  {/* Header */}
-                  <div className="p-3 border-bottom d-flex justify-content-between align-items-center">
-                    <div className="d-flex align-items-center gap-2">
+                  <header className="p-3 border-bottom d-flex justify-content-between align-items-center">
+                    <div
+                      className={`d-flex align-items-center gap-2 ${styles.minWidthZero}`}
+                    >
                       <button
-                        className="btn btn-sm btn-light d-md-none me-2"
+                        type="button"
+                        className="btn btn-sm btn-light d-lg-none me-2"
                         onClick={() => setShowMobileChat(false)}
+                        aria-label="Back to conversations"
                       >
-                        <i className="bi bi-arrow-left"></i>
+                        <i className="bi bi-arrow-left" aria-hidden="true" />
                       </button>
                       <img
-                        src={selectedUser.avatar || "/default-avatar.png"}
-                        className={styles["avatar"]}
-                        alt={selectedUser.full_name}
+                        src={avatar}
+                        className={styles.avatar}
+                        alt=""
                       />
-                      <div>
-                        <h6 className="mb-0 fw-bold">
+                      <div className={styles.minWidthZero}>
+                        <h2 className="admin-section-title text-truncate">
                           {selectedUser.full_name}
-                        </h6>
-                        <small className="text-muted">Active Now</small>
+                        </h2>
+                        <small className="text-muted">Conversation</small>
                       </div>
                     </div>
-                    <i
-                      className={`bi bi-three-dots fs-5 text-muted ${styles["cursor-pointer"]}`}
-                    ></i>
-                  </div>
+                  </header>
 
-                  {/* Messages Window */}
-                  <div className={styles["chat-messages"]}>
-                    {currentMessages.length === 0 ? (
+                  <div className={styles["chat-messages"]} aria-live="polite">
+                    {!hasLoadedSelectedThread && currentMessages.length === 0 ?
+                      <div className="text-center p-4 text-muted" role="status">
+                        Loading messages...
+                      </div>
+                    : currentMessages.length === 0 ?
                       <div className="text-center p-4 text-muted">
                         No messages yet. Say hello!
                       </div>
-                    ) : (
-                      currentMessages.map((msg, index) => {
+                    : currentMessages.map((message) => {
                         const isOutgoing =
-                          String(msg.sender_id) === String(currentUserId);
-
-                        return isOutgoing ? (
+                          String(message.sender_id) === String(currentUserId);
+                        return (
                           <div
-                            key={msg.id || index}
-                            className={`${styles["message-row"]} ${styles["outgoing"]}`}
+                            key={message.id}
+                            className={`${styles["message-row"]} ${
+                              isOutgoing ? styles.outgoing : styles.incoming
+                            }`}
                           >
-                            <div>
-                              <div className={styles["bubble"]}>
-                                {msg.message}
+                            {!isOutgoing && (
+                              <img
+                                src={
+                                  selectedUser.avatar || "/default-avatar.png"
+                                }
+                                className={styles.avatar}
+                                style={{ width: 30, height: 30 }}
+                                alt=""
+                              />
+                            )}
+                            <div className={styles.minWidthZero}>
+                              <div className={styles.bubble}>
+                                {message.message_text || message.message}
                               </div>
                               <div
-                                className={`${styles["msg-time"]} text-end`}
+                                className={`${styles["msg-time"]} ${isOutgoing ? "text-end" : ""}`}
                               >
-                                {formatTime(msg.created_at)}
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <div
-                            key={msg.id || index}
-                            className={`${styles["message-row"]} ${styles["incoming"]}`}
-                          >
-                            <img
-                              src={selectedUser.avatar || "/default-avatar.png"}
-                              className={styles["avatar"]}
-                              style={{ width: "30px", height: "30px" }}
-                              alt={selectedUser.full_name}
-                            />
-                            <div>
-                              <div className={styles["bubble"]}>
-                                {msg.message}
-                              </div>
-                              <div className={styles["msg-time"]}>
-                                {formatTime(msg.created_at)}
+                                {formatTime(message.created_at)}
                               </div>
                             </div>
                           </div>
                         );
                       })
-                    )}
+                    }
                     <div ref={messagesEndRef} />
                   </div>
 
-                  {/* Input Footer */}
                   <div className={styles["chat-footer"]}>
+                    {sendError && (
+                      <div className="small text-danger mb-2" role="alert">
+                        {sendError}
+                      </div>
+                    )}
                     <form
                       onSubmit={handleSendMessage}
                       className="d-flex align-items-center gap-2"
@@ -292,24 +388,35 @@ function Messages() {
                         className={`form-control ${styles["chat-input"]}`}
                         placeholder="Type a message..."
                         value={newMessageText}
-                        onChange={(e) => setNewMessageText(e.target.value)}
+                        onChange={(event) =>
+                          setNewMessageText(event.target.value)
+                        }
+                        maxLength={5000}
+                        aria-label="Message text"
                       />
                       <button
                         type="submit"
                         className={`btn ${styles["btn-send"]}`}
-                        disabled={!newMessageText.trim()}
+                        disabled={!newMessageText.trim() || sending}
+                        aria-label={
+                          sending ? "Sending message" : "Send message"
+                        }
                       >
-                        <i className="bi bi-send-fill"></i>
+                        {sending ?
+                          <span
+                            className="spinner-border spinner-border-sm"
+                            aria-hidden="true"
+                          />
+                        : <i className="bi bi-send-fill" aria-hidden="true" />}
                       </button>
                     </form>
                   </div>
                 </>
-              ) : (
-                <div className="d-flex justify-content-center align-items-center h-100 text-muted">
-                  <p>Select a conversation to start chatting</p>
+              : <div className="d-flex justify-content-center align-items-center h-100 text-muted">
+                  <p>Select a conversation to start chatting.</p>
                 </div>
-              )}
-            </div>
+              }
+            </section>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 import Home from "./markup/pages/Home";
 import "./assets/css/bootstrap.min.css";
@@ -15,10 +15,11 @@ import AdminMessages from "../src/markup/pages/admin/AdminMessages.jsx";
 import AdminHouseKeeping from "../src/markup/pages/admin/AdminHouseKeeping.jsx";
 import AdminInventory from "../src/markup/pages/admin/AdminInventory.jsx";
 import AddGuest from "./markup/components/AddGuest/AddGuest.jsx";
-import ProtectedRoute from './markup/components/ProtectedRoute/ProtectedRoute.jsx'
+import AdminLayout from "./markup/components/AdminLayout/Layout.jsx";
+import ProtectedRoute from "./markup/components/ProtectedRoute/ProtectedRoute.jsx";
 import EditRoom from "./markup/components/EditRoom/EditRoom.jsx";
+import StaffManagement from "./markup/components/AdminStaff/StaffManagement.jsx";
 function App() {
-  const [isEditOpen,setIsEditOpen]=useState(true)
   useEffect(() => {
     if (window.WOW) {
       new window.WOW().init();
@@ -27,31 +28,102 @@ function App() {
   return (
     <>
       <Routes>
-
-
-      <Route element={<ProtectedRoute />}>
-      <Route path="/reservation" element={<Reservation />} />
-        <Route path="/add-guest" element={<AddGuest />} />
-        <Route path='/room' element={<Room/>}/>
-        <Route path='/messages' element={<AdminMessages/>}/>
-        <Route path="/register" element={<Register />} />
-        
-        <Route path='/housekeeping' element={<AdminHouseKeeping/>}/>
-        <Route path='/inventory' element={<AdminInventory/>}/>
-        <Route path='/add-room' element={<AdminAddRoom/>}/>
-        <Route path='/edit-room' element={<EditRoom 
-  isOpen={isEditOpen} 
-  onClose={() => setIsEditOpen(false)} 
-  initialData={selectedRoomData} 
-/>}/>
-        </Route>
-
-        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/" element={<Home />} />
-    
         <Route path="/contact" element={<Contact />} />
         <Route path="/booking" element={<Booking />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route element={<AdminLayout />}>
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute
+                allowedRoles={["admin", "receptionist", "housekeeper"]}
+              >
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/reservation"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "receptionist"]}>
+                <Reservation />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/add-guest"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "receptionist"]}>
+                <AddGuest />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/room"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "receptionist"]}>
+                <Room />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inventory"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "receptionist"]}>
+                <AdminInventory />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/messages"
+            element={
+              <ProtectedRoute
+                allowedRoles={["admin", "receptionist", "housekeeper"]}
+              >
+                <AdminMessages />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/housekeeping"
+            element={
+              <ProtectedRoute
+                allowedRoles={["admin", "receptionist", "housekeeper"]}
+              >
+                <AdminHouseKeeping />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/add-room"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <AdminAddRoom />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/edit-room"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <EditRoom />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/staff"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <StaffManagement />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
       </Routes>
     </>
   );

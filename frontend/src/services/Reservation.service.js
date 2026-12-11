@@ -1,38 +1,56 @@
-const token = localStorage.getItem("token");
+import apiClient from "./apiClient.js";
 
-export const addGuest= async (formData)=>{
-    const url="http://localhost:8000/api/admin/reservation/add-guest";
-const reqOptions={
-    method:"POST",
-    body:JSON.stringify(formData),
-    headers:{
-        "Content-Type":"application/json",
-        "Authorization": `Bearer ${token}`
+export const addGuest = async (formData) => {
+  try {
+    const response = await apiClient.post(
+      "/api/admin/reservation/add-guest",
+      formData,
+    );
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
 
-    }
-}
-return fetch(url,reqOptions)
-.then(res=>res.json())
-.then(data=>data)
-.catch(err=>err)
+export const getGuest = async () => {
+  try {
+    const response = await apiClient.get(
+      "/api/admin/reservation/get-guest-info",
+    );
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
 
-}
+export const updateBooking = async (bookingId, bookingData) => {
+  try {
+    const response = await apiClient.put(
+      `/api/admin/reservation/${bookingId}`,
+      bookingData,
+    );
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
 
-export const getGuest= async ()=>{
-    const url="http://localhost:8000/api/admin/reservation/get-guest-info";
-const reqOptions={
+export const updateBookingStatus = async (bookingId, bookingStatus) => {
+  try {
+    const response = await apiClient.patch(
+      `/api/admin/reservation/${bookingId}/status`,
+      { bookingStatus },
+    );
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
 
-    method:"GET",
-    body:JSON.stringify(),
-    headers:{
-        "Content-Type":"application/json",
-        "Authorization": `Bearer ${token}`
-    }
-}
-return fetch(url,reqOptions)
-.then(res=>res.json())
-.then(data=>data)
-.catch(err=>err)    
-}
-
-
+export const cancelBooking = async (bookingId, cancellationReason) => {
+  const response = await apiClient.put(
+    `/api/admin/reservation/${bookingId}/cancel`,
+    { cancellationReason },
+  );
+  return response.data;
+};

@@ -1,10 +1,16 @@
 /* Inventory.module.css */
 
 .mainContent {
+  min-width: 0;
   padding: 1.5rem;
   background-color: #f8f9fa;
   min-height: 100vh;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
 }
 
 /* Header & Top Bar */
@@ -37,6 +43,12 @@
 .searchWrapper {
   position: relative;
   width: 320px;
+}
+
+@media (max-width: 575.98px) {
+  .searchWrapper {
+    width: 100%;
+  }
 }
 
 .searchIcon {
@@ -142,6 +154,114 @@
   color: #e11d48;
 }
 
+.inventoryModal {
+  z-index: 2010 !important;
+}
+
+.inventoryModal :global(.modal-dialog) {
+  width: min(560px, calc(100% - 2rem));
+  max-width: none;
+  margin: 1rem auto;
+}
+
+.inventoryModal :global(.modal-content) {
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+}
+
+.inventoryModal :global(.modal-header),
+.inventoryModal :global(.modal-footer) {
+  padding: 1.25rem 1.5rem;
+  border-color: #e9edf2;
+}
+
+.inventoryModal :global(.modal-title) {
+  color: #212529;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.inventoryModal :global(.modal-body) {
+  max-height: min(65vh, 36rem);
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+
+.inventoryModal :global(.form-label) {
+  margin-bottom: 0.4rem;
+  color: #495057;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.inventoryModal :global(.form-control) {
+  min-height: 44px;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  color: #212529;
+  background: #ffffff;
+}
+
+.inventoryModal :global(.form-control:focus) {
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.2);
+}
+
+.modalCancelButton,
+.modalSubmitButton {
+  min-width: 100px;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.modalCancelButton {
+  border: 1px solid #ced4da;
+  color: #495057;
+  background: #ffffff;
+}
+
+.modalCancelButton:hover {
+  border-color: #adb5bd;
+  background: #f8f9fa;
+}
+
+.modalSubmitButton {
+  border: 1px solid #0d6efd;
+  color: #ffffff;
+  background: #0d6efd;
+}
+
+.modalSubmitButton:hover {
+  border-color: #0b5ed7;
+  color: #ffffff;
+  background: #0b5ed7;
+}
+
+@media (max-width: 575.98px) {
+  .inventoryModal :global(.modal-dialog) {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 100dvh;
+    margin: 0;
+  }
+
+  .inventoryModal :global(.modal-content) {
+    min-height: 100%;
+    border-radius: 0;
+  }
+
+  .inventoryModal :global(.modal-body) {
+    max-height: none;
+    flex: 1 1 auto;
+  }
+}
+
 /* Row Action Buttons */
 .btnReorder {
   background-color: #ecfccb;
@@ -163,4 +283,14 @@
   color: #000 !important;
   font-weight: 600;
   border-radius: 6px !important;
+}
+
+@media (max-width: 575.98px) {
+  .mainContent {
+    padding: 12px;
+  }
+
+  .cardCustom {
+    padding: 14px;
+  }
 }

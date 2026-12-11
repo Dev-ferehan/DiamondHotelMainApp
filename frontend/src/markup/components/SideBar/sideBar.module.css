@@ -1,27 +1,53 @@
-
-
 .sidebar {
-  
-  min-width: 240px;
-  max-width: 250px;
-  flex-shrink: 0;
+  position: fixed;
+  z-index: 1100;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  width: min(84vw, 270px);
+  min-width: 0;
+  flex: 0 0 auto;
+  flex-direction: column;
+  overflow-x: hidden;
   background: #ffffff;
   border-right: 1px solid #eef0f2;
-  display: flex;
-  flex-direction: column;
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform 300ms ease-in-out,
+    visibility 0s linear 300ms;
+}
+
+.open {
+  transform: translateX(0);
+  visibility: visible;
+  transition:
+    transform 300ms ease-in-out,
+    visibility 0s;
 }
 
 .brand {
-  padding: 20px 24px;
-  font-size: 1.25rem;
-  font-weight: 700;
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
   color: #1a1a1a;
+  font-size: 1.1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.brand > i {
+  flex: 0 0 20px;
+  text-align: center;
 }
 
 .navList {
   list-style: none !important;
-  padding: 0 12px !important;
   margin: 0 !important;
+  padding: 0 12px !important;
 }
 
 .navList li {
@@ -29,20 +55,31 @@
 }
 
 .navList li a {
-  padding: 10px 16px;
-  font-size: 0.9rem;
-  color: #6c757d;
   display: flex;
   align-items: center;
   gap: 12px;
-  border-radius: 10px;
-  text-decoration: none;
-  font-weight: 500;
   margin-bottom: 4px;
+  padding: 10px 16px;
+  color: #6c757d;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.navIcon {
+  flex: 0 0 20px;
+  text-align: center;
+}
+
+.navLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .active a {
-  background-color:rgb(254, 161, 22) !important;
+  background-color: rgb(254, 161, 22) !important;
   color: #1a1a1a !important;
   font-weight: 600 !important;
 }
@@ -52,3 +89,44 @@
   color: #1a1a1a;
 }
 
+@media (min-width: 992px) {
+  .sidebar {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    width: 250px;
+    min-width: 250px;
+    min-height: 100vh;
+    transform: none;
+    visibility: visible;
+    transition:
+      width 300ms ease-in-out,
+      min-width 300ms ease-in-out;
+  }
+
+  .collapsed {
+    width: 76px;
+    min-width: 76px;
+  }
+
+  .collapsed .brand {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .collapsed .brandLabel,
+  .collapsed .navLabel {
+    display: none;
+  }
+
+  .collapsed .navList {
+    padding-inline: 8px !important;
+  }
+
+  .collapsed .navList li a {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+}

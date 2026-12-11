@@ -1,13 +1,29 @@
 import React, { useEffect, useState } from "react";
 import styles from "./reservation.module.css";
 import { Link } from "react-router-dom";
-import { getGuest } from "../../../services/Reservation.service.js";
+import {
+  getGuest,
+  updateBooking,
+  cancelBooking,
+} from "../../../services/Reservation.service.js";
+import { formatDate } from "../../../utils/date.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 // import "../../../assets/css/admin/styles.css";
 function Reservation() {
+  const { role } = useAuth();
+  const isAdmin = role === "admin";
   const [selectedGuestId, setSelectedGuestId] = useState(null);
   const [guests, setGuests] = useState([]);
   const [currentGuest, setCurrentGuest] = useState({});
   const [error, setError] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [actionMessage, setActionMessage] = useState("");
+  const [toastMessage, setToastMessage] = useState("");
+  const [previewImage, setPreviewImage] = useState(null);
+  const [editData, setEditData] = useState({});
   useEffect(() => {
     const fetchGuest = async () => {
       try {
@@ -21,11 +37,119 @@ function Reservation() {
         }
       } catch (err) {
         console.error("Error fetching guest:", err);
-        setError("Failed to fetch guest details.");
+        setError(
+          err.response?.data?.message || "Failed to fetch guest details.",
+        );
+      } finally {
+        setIsLoading(false);
       }
     };
     fetchGuest();
   }, []);
+
+  const toDateTimeLocal = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const localDate = new Date(
+      date.getTime() - date.getTimezoneOffset() * 60000,
+    );
+    return localDate.toISOString().slice(0, 16);
+  };
+
+  const beginEdit = () => {
+    setActionMessage("");
+    setEditData({
+      bookingStatus: currentGuest.booking_status || "Confirmed",
+      checkIn: toDateTimeLocal(currentGuest.check_in),
+      checkOut: toDateTimeLocal(currentGuest.check_out),
+      guestsCount: currentGuest.guests_count || 1,
+      notes: currentGuest.notes || "",
+      totalAmount: currentGuest.total_amount || "",
+      paymentStatus: currentGuest.payment_status || "Pending",
+      paymentMethod: currentGuest.payment_method || "Card",
+    });
+    setIsEditing(true);
+  };
+
+  const handleSaveBooking = async (event) => {
+    event.preventDefault();
+    setIsSaving(true);
+    setActionMessage("");
+    try {
+      await updateBooking(currentGuest.booking_id, editData);
+      const updatedGuest = {
+        ...currentGuest,
+        booking_status: editData.bookingStatus,
+        check_in: editData.checkIn,
+        check_out: editData.checkOut,
+        guests_count: editData.guestsCount,
+        notes: editData.notes,
+        total_amount: editData.totalAmount,
+        payment_status: editData.paymentStatus,
+        payment_method: editData.paymentMethod,
+      };
+      setCurrentGuest(updatedGuest);
+      setGuests((previous) =>
+        previous.map((guest) =>
+          guest.booking_id === updatedGuest.booking_id ? updatedGuest : guest,
+        ),
+      );
+      setIsEditing(false);
+      setToastMessage("Booking updated successfully.");
+    } catch (requestError) {
+      setActionMessage(
+        requestError.response?.data?.message || "Booking could not be updated.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancelBooking = async () => {
+    if (!currentGuest.booking_id) return;
+    const confirmed = window.confirm(
+      `Cancel booking ${currentGuest.booking_code || ""}? The assigned room will be released.`,
+    );
+    if (!confirmed) return;
+    setIsSaving(true);
+    setActionMessage("");
+    try {
+      const response = await cancelBooking(
+        currentGuest.booking_id,
+        "Cancelled from guest profile",
+      );
+      const updatedGuest = {
+        ...currentGuest,
+        booking_status: "Cancelled",
+        cancellation_reason: "Cancelled from guest profile",
+        cancelled_at: response.cancelledAt,
+      };
+      setCurrentGuest(updatedGuest);
+      setGuests((previous) =>
+        previous.map((guest) =>
+          guest.booking_id === updatedGuest.booking_id ? updatedGuest : guest,
+        ),
+      );
+      setToastMessage(response.message || "Booking cancelled successfully.");
+    } catch (requestError) {
+      setActionMessage(
+        requestError.response?.data?.message ||
+          "Booking could not be cancelled.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const filteredGuests = guests.filter((guest) =>
+    [
+      guest.full_name,
+      guest.booking_code,
+      guest.booking_status,
+      guest.room_number,
+    ].some((value) => value?.toLowerCase().includes(searchTerm.toLowerCase())),
+  );
 
   return (
     <>
@@ -35,39 +159,24 @@ function Reservation() {
             <small className="text-muted">
               Reservation / <span className="text-dark">Guest Profile</span>
             </small>
-            <h4 className="fw-bold m-0">
+            <h1 className="admin-page-title">
               <i className="bi bi-arrow-left cursor-pointer me-2"></i> Guest
               Profile
-            </h4>
-          </div>
-          <div className="d-flex align-items-center gap-3">
-            <div className="d-flex align-items-center gap-2">
-              <img
-                src="https://i.pravatar.cc/100?img=12"
-                className="rounded-circle"
-                width="36"
-                height="36"
-                alt="Admin"
-              />
-              <div>
-                <div className="fw-bold" style={{ fontSize: "0.85rem" }}>
-                  Jaylon Dorwart
-                </div>
-                <div className="text-muted" style={{ fontSize: "0.75rem" }}>
-                  Admin
-                </div>
-              </div>
-            </div>
-            <i className="bi bi-gear fs-5 text-muted"></i>
-            <i className="bi bi-bell fs-5 text-muted"></i>
+            </h1>
           </div>
         </div>
+
+        {error && (
+          <div className="alert alert-danger" role="alert">
+            {error}
+          </div>
+        )}
 
         <div className="row g-3">
           <div className="col-md-4">
             <div className={styles.cardCustom}>
               <div className="d-flex justify-content-between align-items-start mb-3">
-                <h6 className="fw-bold">Profile</h6>
+                <h2 className="admin-section-title">Profile</h2>
                 <i className="bi bi-three-dots text-muted"></i>
               </div>
 
@@ -92,7 +201,8 @@ function Reservation() {
                   className="d-flex align-items-center gap-2 text-muted mb-1"
                   style={{ fontSize: "0.85rem" }}
                 >
-                  <i className="bi bi-telephone"></i> +1 (555) 789-1234
+                  <i className="bi bi-telephone"></i>{" "}
+                  {currentGuest?.phone_number || "No phone number"}
                 </div>
                 <div
                   className="d-flex align-items-center gap-2 text-muted"
@@ -105,11 +215,13 @@ function Reservation() {
 
               <hr className="my-3" style={{ color: "#eee" }} />
 
-              <h6 className="fw-bold mb-2">Personal Information</h6>
+              <h2 className="admin-section-title mb-2">Personal Information</h2>
               <div className="row g-2 mb-3">
                 <div className="col-6">
-                  <div className={styles.textLabel}>Date of Birth</div>
-                  <div className={styles.textVal}>June 15, 1985</div>
+                  <div className={styles.textLabel}>Booking status</div>
+                  <div className={styles.textVal}>
+                    {currentGuest?.booking_status || "-"}
+                  </div>
                 </div>
                 <div className="col-6">
                   <div className={styles.textLabel}>Gender</div>
@@ -133,15 +245,27 @@ function Reservation() {
 
               <hr className="my-3" style={{ color: "#eee" }} />
 
-              <h6 className="fw-bold mb-2">Guest ID</h6>
-              <div className="row">
-                {currentGuest?.document_paths?.map((url, i) => (
-                  <div key={i} className="col-6 ">
-                    <img
-                      src={url}
-                      className={styles.guestID}
-                      alt={`Guest ID`}
-                    />
+              <h2 className="admin-section-title mb-2">Guest ID</h2>
+              <div className="row row-cols-1 row-cols-sm-2 g-2">
+                {[
+                  ["Front", currentGuest?.id_card_front],
+                  ["Back", currentGuest?.id_card_back],
+                ].map(([side, imageUrl]) => (
+                  <div className="col" key={side}>
+                    {imageUrl ?
+                      <button
+                        type="button"
+                        className={styles.idImageButton}
+                        onClick={() => setPreviewImage({ side, imageUrl })}
+                        aria-label={`Preview ${side} ID`}
+                      >
+                        <img
+                          src={imageUrl}
+                          className={styles.guestID}
+                          alt={`${side} of guest ID`}
+                        />
+                      </button>
+                    : <div className={styles.idPlaceholder}>No {side} ID</div>}
                   </div>
                 ))}
               </div>
@@ -171,7 +295,7 @@ function Reservation() {
             <div className={styles.cardCustom}>
               <div className="d-flex justify-content-between align-items-start mb-2">
                 <div>
-                  <h6 className="fw-bold mb-1">Booking Info</h6>
+                  <h2 className="admin-section-title mb-1">Booking Info</h2>
                   <span className={styles.badgeStatus}>
                     <i className="bi bi-check-circle-fill me-1"></i> Booking{" "}
                     {currentGuest?.status}
@@ -180,54 +304,69 @@ function Reservation() {
                 <i className="bi bi-three-dots text-muted"></i>
               </div>
 
-              <h4 className="fw-bold mb-1">
+              <h3 className="fs-5 fw-semibold mb-1">
                 Booking ID: {currentGuest?.booking_code}
-              </h4>
+              </h3>
               <small className="text-muted d-block mb-3">
-                {currentGuest?.created_at}
+                {formatDate(
+                  currentGuest?.booking_created_at || currentGuest?.created_at,
+                  true,
+                )}
               </small>
 
               <div className="row g-3 mb-3">
-                <div className="col-3">
+                <div className="col-6 col-xl-3">
                   <div className={styles.textLabel}>Room Type</div>
                   <div className={styles.textVal}>
                     {currentGuest?.room_type_name}
                   </div>
                 </div>
-                <div className="col-3">
+                <div className="col-6 col-xl-3">
                   <div className={styles.textLabel}>Room Number</div>
                   <div className={styles.textVal}>
                     {currentGuest?.room_number}
                   </div>
                 </div>
-                <div className="col-3">
+                <div className="col-6 col-xl-3">
                   <div className={styles.textLabel}>Price</div>
                   <div className={styles.textVal}>
                     ${currentGuest?.total_amount}{" "}
                     <span className="fw-normal text-muted">/night</span>
                   </div>
                 </div>
-                <div className="col-3">
-                  <div className={styles.textLabel}>Guests</div>
+                <div className="col-6 col-xl-3">
+                  <div className={styles.textLabel}></div>
                   <div className={styles.textVal}>
                     {currentGuest?.guests_count} Adults
                   </div>
                 </div>
-                <div className="col-3">
+                <div className="col-6 col-xl-3">
                   <div className={styles.textLabel}>Check In</div>
-                  <div className={styles.textVal}>{currentGuest?.check_in}</div>
-                  <small className="text-muted">1:45 PM</small>
+                  <div className={styles.textVal}>
+                    {formatDate(currentGuest?.check_in, true)}
+                  </div>
                 </div>
-                <div className="col-3">
+                <div className="col-6 col-xl-3">
                   <div className={styles.textLabel}>Check Out</div>
                   <div className={styles.textVal}>
-                    {currentGuest?.check_out}
+                    {formatDate(currentGuest?.check_out, true)}
                   </div>
-                  <small className="text-muted">11:45 AM</small>
                 </div>
-                <div className="col-3">
+                <div className="col-6 col-xl-3">
                   <div className={styles.textLabel}>Duration</div>
-                  <div className={styles.textVal}>3 nights</div>
+                  <div className={styles.textVal}>
+                    {currentGuest?.check_in && currentGuest?.check_out ?
+                      Math.max(
+                        0,
+                        Math.ceil(
+                          (new Date(currentGuest.check_out) -
+                            new Date(currentGuest.check_in)) /
+                            86400000,
+                        ),
+                      )
+                    : "-"}{" "}
+                    nights
+                  </div>
                 </div>
               </div>
 
@@ -246,7 +385,7 @@ function Reservation() {
                         Room Info
                       </span>
                       <Link
-                        to="#"
+                        to="/room"
                         className="text-muted"
                         style={{ fontSize: "0.75rem" }}
                       >
@@ -298,27 +437,6 @@ function Reservation() {
                       <span>Room and offer</span>
                       <span>${currentGuest?.price_per_night}</span>
                     </div>
-                    <div
-                      className="d-flex justify-content-between text-muted mb-1"
-                      style={{ fontSize: "0.8rem" }}
-                    >
-                      <span>Extras</span>
-                      <span>$0.00</span>
-                    </div>
-                    <div
-                      className="d-flex justify-content-between text-muted mb-1"
-                      style={{ fontSize: "0.8rem" }}
-                    >
-                      <span>8% VAT</span>
-                      <span>$36.00</span>
-                    </div>
-                    <div
-                      className="d-flex justify-content-between text-muted mb-2"
-                      style={{ fontSize: "0.8rem" }}
-                    >
-                      <span>City Tax</span>
-                      <span>$49.50</span>
-                    </div>
                     <hr className="my-1" />
                     <div
                       className="d-flex justify-content-between fw-bold text-dark"
@@ -330,27 +448,238 @@ function Reservation() {
                   </div>
 
                   <div className="d-flex gap-2 justify-content-end mt-3">
-                    <button className="btn btn-sm btn-outline-secondary px-3">
-                      Edit
-                    </button>
-                    <button className="btn btn-sm btn-danger px-3">
-                      Cancel Booking
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary px-3"
+                        onClick={beginEdit}
+                        disabled={
+                          isSaving ||
+                          currentGuest.booking_status === "Cancelled"
+                        }
+                      >
+                        Edit
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger px-3"
+                        onClick={handleCancelBooking}
+                        disabled={
+                          isSaving ||
+                          currentGuest.booking_status === "Cancelled"
+                        }
+                      >
+                        {isSaving ? "Saving..." : "Cancel Booking"}
+                      </button>
+                    )}
                   </div>
+                  {actionMessage && (
+                    <div className="small mt-2 text-danger" role="alert">
+                      {actionMessage}
+                    </div>
+                  )}
                 </div>
               </div>
+              {isEditing && (
+                <form
+                  className="border-top mt-3 pt-3"
+                  onSubmit={handleSaveBooking}
+                >
+                  <h6 className="fw-bold">Edit booking</h6>
+                  <div className="row g-2">
+                    <div className="col-md-3">
+                      <label className="form-label" htmlFor="editBookingStatus">
+                        Status
+                      </label>
+                      <select
+                        id="editBookingStatus"
+                        className="form-select"
+                        value={editData.bookingStatus}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            bookingStatus: event.target.value,
+                          })
+                        }
+                      >
+                        {[
+                          "Pending",
+                          "Confirmed",
+                          "Checked In",
+                          "Checked Out",
+                          "Cancelled",
+                        ].map((status) => (
+                          <option key={status}>{status}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label" htmlFor="editCheckIn">
+                        Check-in
+                      </label>
+                      <input
+                        id="editCheckIn"
+                        className="form-control"
+                        type="datetime-local"
+                        required
+                        value={editData.checkIn}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            checkIn: event.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label" htmlFor="editCheckOut">
+                        Check-out
+                      </label>
+                      <input
+                        id="editCheckOut"
+                        className="form-control"
+                        type="datetime-local"
+                        required
+                        value={editData.checkOut}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            checkOut: event.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label" htmlFor="editGuestsCount">
+                        Guests
+                      </label>
+                      <input
+                        id="editGuestsCount"
+                        className="form-control"
+                        type="number"
+                        min="1"
+                        required
+                        value={editData.guestsCount}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            guestsCount: event.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label" htmlFor="editTotalAmount">
+                        Total amount
+                      </label>
+                      <input
+                        id="editTotalAmount"
+                        className="form-control"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        required
+                        value={editData.totalAmount}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            totalAmount: event.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label" htmlFor="editPaymentStatus">
+                        Payment status
+                      </label>
+                      <select
+                        id="editPaymentStatus"
+                        className="form-select"
+                        value={editData.paymentStatus}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            paymentStatus: event.target.value,
+                          })
+                        }
+                      >
+                        {["Paid", "Pending", "Partially Paid"].map((status) => (
+                          <option key={status}>{status}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label" htmlFor="editPaymentMethod">
+                        Payment method
+                      </label>
+                      <select
+                        id="editPaymentMethod"
+                        className="form-select"
+                        value={editData.paymentMethod}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            paymentMethod: event.target.value,
+                          })
+                        }
+                      >
+                        {["Card", "Cash", "Bank Transfer"].map((method) => (
+                          <option key={method}>{method}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-md-9">
+                      <label className="form-label" htmlFor="editNotes">
+                        Notes
+                      </label>
+                      <textarea
+                        id="editNotes"
+                        className="form-control"
+                        value={editData.notes}
+                        onChange={(event) =>
+                          setEditData({
+                            ...editData,
+                            notes: event.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="d-flex justify-content-end gap-2 mt-3">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary"
+                      onClick={() => setIsEditing(false)}
+                    >
+                      Discard
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-sm btn-primary"
+                      disabled={isSaving}
+                    >
+                      {isSaving ? "Saving..." : "Save booking"}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
 
           <div className="col-12">
             <div className={styles.cardCustom}>
-              <div className="d-flex justify-content-between align-items-center mb-3">
-                <h6 className="fw-bold m-0">Booking History</h6>
+              <div className="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-3">
+                <h2 className="admin-section-title">Booking History</h2>
                 <div className="d-flex gap-2">
                   <input
-                    type="text"
+                    type="search"
                     className="form-control form-control-sm"
+                    style={{ width: "100%", maxWidth: 280 }}
                     placeholder="Search guest, status, etc"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
                   />
                   <Link
                     to="/add-guest"
@@ -362,7 +691,7 @@ function Reservation() {
               </div>
 
               <div className="table-responsive">
-                <table className="table table-hover align-middle">
+                <table className="table table-hover align-middle admin-table">
                   <thead>
                     <tr>
                       <th>Image</th>
@@ -376,61 +705,109 @@ function Reservation() {
                       <th></th>
                     </tr>
                   </thead>
-                  {guests.map((guest) => {
-                    const guestUniqueId = guest?.booking_code;
-                    const isSelected = selectedGuestId === guestUniqueId;
-                    return (
-                      <tbody
-                        onClick={() => {
-                          setSelectedGuestId(guestUniqueId);
-                          setCurrentGuest(guest);
-                        }}
-                        style={{
-                          cursor: "pointer",
-                          backgroundColor: isSelected ? "#c9c9c9" : "#ffffff",
-                        }}
-                      >
-                        <tr>
-                          <td>
-                            <img
-                              src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=100"
-                              className={styles.tableImg}
-                              alt="Room"
-                            />
-                          </td>
-                          <td className="fw-bold">{guest?.booking_code}</td>
-                          <td>
-                            {guest?.booking_created_at} <br />
-                            <small className="text-muted">9:08 AM</small>
-                          </td>
-                          <td>
-                            <span className={styles.badgeCustom}>
-                              {guest?.room_type_name}
-                            </span>
-                          </td>
-                          <td>Room {guest?.room_number}</td>
-                          <td>
-                            {guest?.check_in} <br />
-                            <small className="text-muted">1:45 PM</small>
-                          </td>
-                          <td>
-                            {guest?.check_out} <br />
-                            <small className="text-muted">11:45 AM</small>
-                          </td>
-                          <td>{guest?.guests_count} Guests</td>
-                          <td>
-                            <i className="bi bi-three-dots text-muted"></i>
-                          </td>
-                        </tr>
-                      </tbody>
-                    );
-                  })}
+                  {isLoading ?
+                    <tbody>
+                      <tr>
+                        <td colSpan="9" className="text-center text-muted py-4">
+                          Loading bookings...
+                        </td>
+                      </tr>
+                    </tbody>
+                  : filteredGuests.length === 0 ?
+                    <tbody>
+                      <tr>
+                        <td colSpan="9" className="text-center text-muted py-4">
+                          {error ||
+                            (guests.length ?
+                              "No bookings match your search."
+                            : "No bookings found.")}
+                        </td>
+                      </tr>
+                    </tbody>
+                  : filteredGuests.map((guest) => {
+                      const guestUniqueId = guest?.booking_code;
+                      const isSelected = selectedGuestId === guestUniqueId;
+                      return (
+                        <tbody
+                          key={guest.booking_id || guestUniqueId}
+                          onClick={() => {
+                            setSelectedGuestId(guestUniqueId);
+                            setCurrentGuest(guest);
+                          }}
+                          style={{
+                            cursor: "pointer",
+                            backgroundColor: isSelected ? "#c9c9c9" : "#ffffff",
+                          }}
+                        >
+                          <tr>
+                            <td>
+                              <img
+                                src={
+                                  guest?.room_image ||
+                                  "https://via.placeholder.com/100?text=Room"
+                                }
+                                className={styles.tableImg}
+                                alt="Room"
+                              />
+                            </td>
+                            <td className="fw-bold">{guest?.booking_code}</td>
+                            <td>{formatDate(guest?.booking_created_at)}</td>
+                            <td>
+                              <span className={styles.badgeCustom}>
+                                {guest?.room_type_name}
+                              </span>
+                            </td>
+                            <td>Room {guest?.room_number}</td>
+                            <td>{formatDate(guest?.check_in, true)}</td>
+                            <td>{formatDate(guest?.check_out, true)}</td>
+                            <td>{guest?.guests_count} Guests</td>
+                            <td>
+                              <i className="bi bi-three-dots text-muted"></i>
+                            </td>
+                          </tr>
+                        </tbody>
+                      );
+                    })
+                  }
                 </table>
               </div>
             </div>
           </div>
         </div>
       </div>
+      {toastMessage && (
+        <div className={styles.toast} role="status" aria-live="polite">
+          <span>{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage("")}
+            aria-label="Dismiss notification"
+          >
+            &times;
+          </button>
+        </div>
+      )}
+      {previewImage && (
+        <div
+          className={styles.previewOverlay}
+          role="presentation"
+          onClick={() => setPreviewImage(null)}
+        >
+          <button
+            type="button"
+            className={styles.previewClose}
+            onClick={() => setPreviewImage(null)}
+            aria-label="Close image preview"
+          >
+            &times;
+          </button>
+          <img
+            src={previewImage.imageUrl}
+            alt={`${previewImage.side} of guest ID, full-size preview`}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
     </>
   );
 }

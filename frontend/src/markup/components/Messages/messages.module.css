@@ -1,6 +1,8 @@
 /* Container Layout */
 .content-area {
   width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
   min-height: 100vh;
   background-color: #f8f9fa;
   display: flex;
@@ -14,6 +16,7 @@
   overflow: hidden;
   height: calc(100vh - 140px); /* ሙሉ ቁመቱን ይይዛል */
   width: 100%; /* ከቀኝ በኩል ያለውን ክፍት ቦታ ለመሙላት */
+  min-width: 0;
 }
 
 .chat-row {
@@ -21,6 +24,7 @@
   height: 100%;
   width: 100%;
   margin: 0;
+  min-width: 0;
 }
 
 /* Sidebar Styles */
@@ -52,6 +56,14 @@
 }
 
 .chat-item {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   padding: 12px;
   border-radius: 8px;
   transition: background 0.2s ease;
@@ -169,13 +181,38 @@
 }
 
 /* Mobile Responsiveness (Responsive Layout) */
-@media (max-width: 768px) {
+@media (max-width: 991.98px) {
   .chat-card {
-    height: calc(100vh - 100px);
+    height: calc(100dvh - 190px);
+    min-height: 360px;
   }
 
   /* በስልክ ስክሪን ላይ Selected User ከሌለ Sidebar ይበራል፡ Selected User ካለ Chat Area ይበራል */
   .hide-on-mobile {
     display: none !important;
   }
+}
+
+@media (max-width: 575.98px) {
+  .chat-card {
+    height: calc(100dvh - 170px);
+    min-height: 320px;
+  }
+
+  .chat-messages {
+    padding: 12px;
+  }
+
+  .message-row {
+    max-width: 90%;
+  }
+}
+
+.chat-item:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: -2px;
+}
+
+.minWidthZero {
+  min-width: 0;
 }

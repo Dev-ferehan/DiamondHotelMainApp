@@ -7,9 +7,7 @@ const __dirname = path.dirname(__filename);
 const install =async ()=>{   
     // read the sql file and store it in a variable
     const queryfile = __dirname + '/sql/initial-queries.sql';
-        console.log("file ===============",queryfile)
-        
-        // create temporary variable to hold the all  sql queries, the return message of the install service
+   
         let queries = [];
         let finalMessage = {};
         let templine='';

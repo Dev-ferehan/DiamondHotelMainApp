@@ -1,9 +1,27 @@
-import express from 'express'
-const roomRoute= express.Router();
-import {addRoomController,getRoomsTypeController,editRoomsController} from '../controllers/roomController.js'
-import {authenticatedUser} from '../middleware/authentication.js'
+import express from "express";
+const roomRoute = express.Router();
+import {
+  addRoomController,
+  getRoomsTypeController,
+  editRoomsController,
+} from "../controllers/roomController.js";
+import {
+  authenticatedUser,
+  authorizeRoles,
+  verifyAdmin,
+} from "../middleware/authentication.js";
 
-roomRoute.post('/add-room',authenticatedUser,addRoomController)
-roomRoute.get('/get-rooms-type',authenticatedUser ,getRoomsTypeController)
-roomRoute.put('/edit-room/:roomId',authenticatedUser,editRoomsController)
-export default roomRoute
+roomRoute.post("/add-room", authenticatedUser, verifyAdmin, addRoomController);
+roomRoute.get(
+  "/get-rooms-type",
+  authenticatedUser,
+  authorizeRoles("admin", "receptionist"),
+  getRoomsTypeController,
+);
+roomRoute.put(
+  "/edit-room/:roomId",
+  authenticatedUser,
+  verifyAdmin,
+  editRoomsController,
+);
+export default roomRoute;

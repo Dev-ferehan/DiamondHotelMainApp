@@ -1,16 +1,14 @@
 /* Container & Modal Overlay */
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
+  overflow-y: auto;
   background-color: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
-  padding: 20px;
+  z-index: 2020;
+  padding: 12px;
 }
 
 .modal-card {
@@ -112,7 +110,7 @@
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
-  border-color:#f89f19;
+  border-color: #f89f19;
 }
 
 .form-group textarea {
@@ -267,7 +265,7 @@
 }
 
 .btn-confirm:disabled {
-  background-color:#f9a01c;
+  background-color: #f9a01c;
   cursor: not-allowed;
 }
 
@@ -280,5 +278,21 @@
 
   .form-group.full-width {
     grid-column: span 1;
+  }
+
+  .modal-card {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .modal-body {
+    padding: 16px;
+  }
+
+  .modal-header {
+    padding: 14px 16px;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
   }
 }

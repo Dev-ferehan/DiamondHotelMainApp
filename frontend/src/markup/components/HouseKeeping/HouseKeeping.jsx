@@ -1,310 +1,251 @@
-import React from 'react'
-import styles from './housekeeping.module.css'
+import { useEffect, useMemo, useState } from "react";
+import styles from "./housekeeping.module.css";
+import {
+  getHousekeepingRooms,
+  updateHousekeepingRoom,
+} from "../../../services/Operations.service.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 
 function HouseKeeping() {
+  const { role } = useAuth();
+  const canUpdateHousekeeping = role === "admin" || role === "housekeeper";
+  const [rooms, setRooms] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [savingRoomId, setSavingRoomId] = useState(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadRooms = async () => {
+      try {
+        const result = await getHousekeepingRooms();
+        if (active) setRooms(Array.isArray(result) ? result : []);
+      } catch (requestError) {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              "Housekeeping rooms could not be loaded.",
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadRooms();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const visibleRooms = useMemo(
+    () =>
+      rooms.filter((room) => {
+        const matchesSearch = [
+          room.room_number,
+          room.room_type,
+          room.floor,
+        ].some((value) =>
+          value?.toLowerCase().includes(searchTerm.toLowerCase()),
+        );
+        return (
+          matchesSearch &&
+          (!statusFilter || room.housekeeping_status === statusFilter) &&
+          (!priorityFilter || room.priority === priorityFilter)
+        );
+      }),
+    [rooms, searchTerm, statusFilter, priorityFilter],
+  );
+
+  const saveRoom = async (room, changes) => {
+    const updatedRoom = { ...room, ...changes };
+    setSavingRoomId(room.room_id);
+    setError("");
+    setMessage("");
+    try {
+      const result = await updateHousekeepingRoom(room.room_id, {
+        housekeepingStatus: updatedRoom.housekeeping_status,
+        priority: updatedRoom.priority,
+        notes: updatedRoom.notes || "",
+      });
+      setRooms((previous) =>
+        previous.map((item) =>
+          item.room_id === room.room_id ? updatedRoom : item,
+        ),
+      );
+      setMessage(result.message);
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Room housekeeping details could not be saved.",
+      );
+    } finally {
+      setSavingRoomId(null);
+    }
+  };
+
   return (
-    <div>
-      <div className={styles['main-content']}>
-        {/* Header Section */}
-        <div className="d-flex justify-content-between align-items-center mb-4">
-          <h4 className="fw-bold m-0">Housekeeping</h4>
-          <div className="d-flex align-items-center gap-3">
-            <div className="d-flex align-items-center gap-2">
-              <img
-                src="https://i.pravatar.cc/100?img=12"
-                className="rounded-circle"
-                width="36"
-                height="36"
-                alt="Admin"
-              />
-              <div>
-                <div className="fw-bold" style={{ fontSize: '0.85rem' }}>
-                  Jaylon Dorwart
-                </div>
-                <div className="text-muted" style={{ fontSize: '0.75rem' }}>
-                  Admin
-                </div>
-              </div>
-            </div>
-            <i className={`bi bi-gear fs-5 text-muted ${styles['cursor-pointer']}`}></i>
-            <i className={`bi bi-bell fs-5 text-muted ${styles['cursor-pointer']}`}></i>
-          </div>
-        </div>
-
-        {/* Content Card */}
-        <div className={styles['card-custom']}>
-          {/* Controls / Filters */}
-          <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-            <div className={styles['search-wrapper']} style={{ width: '280px' }}>
-              <i className="bi bi-search"></i>
-              <input
-                type="text"
-                className={`form-control ${styles['search-input']}`}
-                placeholder="Search room, floor, etc"
-              />
-            </div>
-
-            <div className="d-flex gap-2">
-              <button className={`btn ${styles['btn-filter']}`}>
-                <i className="bi bi-funnel"></i> All Room <i className="bi bi-chevron-down ms-1"></i>
-              </button>
-              <button className={`btn ${styles['btn-filter']}`}>
-                <i className="bi bi-funnel"></i> All Status <i className="bi bi-chevron-down ms-1"></i>
-              </button>
-              <button className={`btn ${styles['btn-filter']}`}>
-                <i className="bi bi-funnel"></i> All Priority <i className="bi bi-chevron-down ms-1"></i>
-              </button>
-            </div>
-          </div>
-
-          {/* Table */}
-          <div className="table-responsive">
-            <table className="table table-hover align-middle">
-              <thead>
-                <tr>
-                  <th style={{ width: '40px' }}>
-                    <input className="form-check-input" type="checkbox" />
-                  </th>
-                  <th>Room Number <i className="bi bi-arrow-down-up"></i></th>
-                  <th>Room Type <i className="bi bi-arrow-down-up"></i></th>
-                  <th>Housekeeping Status <i className="bi bi-arrow-down-up"></i></th>
-                  <th>Priority <i className="bi bi-arrow-down-up"></i></th>
-                  <th>Floor <i className="bi bi-arrow-down-up"></i></th>
-                  <th>Reservation Status <i className="bi bi-arrow-down-up"></i></th>
-                  <th>Notes <i className="bi bi-arrow-down-up"></i></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 101</td>
-                  <td>Deluxe</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-in-progress']}`}>
-                      Cleaning in Progress <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-high']} me-1`}></i> High <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>1st</td>
-                  <td>Checked-In</td>
-                  <td className="text-muted">Guest requested extra towels and pillows.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 102</td>
-                  <td>Standard</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-ready']}`}>
-                      Ready <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-low']} me-1`}></i> Low <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>1st</td>
-                  <td>Reserved</td>
-                  <td className="text-muted">-</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" defaultChecked /></td>
-                  <td className="fw-bold">Room 103</td>
-                  <td>Suite</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-needs-cleaning']}`}>
-                      Needs Cleaning <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-high']} me-1`}></i> High <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>2nd</td>
-                  <td>Checked-Out</td>
-                  <td className="text-muted">Ensure room is stocked with amenities.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" defaultChecked /></td>
-                  <td className="fw-bold">Room 201</td>
-                  <td>Standard</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-in-progress']}`}>
-                      Cleaning in Progress <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-medium']} me-1`}></i> Medium <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>2nd</td>
-                  <td>Checked-In</td>
-                  <td className="text-muted">Deep clean due to extended stay.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 202</td>
-                  <td>Standard</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-needs-cleaning']}`}>
-                      Needs Cleaning <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-medium']} me-1`}></i> Medium <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>2nd</td>
-                  <td>Checked-Out</td>
-                  <td className="text-muted">Guest requested fresh linens.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 203</td>
-                  <td>Deluxe</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-ready']}`}>
-                      Ready <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-low']} me-1`}></i> Low <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>2nd</td>
-                  <td>Reserved</td>
-                  <td className="text-muted">Ensure bathroom amenities are replenished.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 301</td>
-                  <td>Suite</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-inspection']}`}>
-                      Needs Inspection <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-medium']} me-1`}></i> Medium <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>3rd</td>
-                  <td>Checked-Out</td>
-                  <td className="text-muted">Check minibar supplies and restock if necessary.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 302</td>
-                  <td>Deluxe</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-in-progress']}`}>
-                      Cleaning in Progress <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-high']} me-1`}></i> High <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>3rd</td>
-                  <td>Checked-In</td>
-                  <td className="text-muted">Verify that all electronics are functioning properly.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 303</td>
-                  <td>Suite</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-ready']}`}>
-                      Ready <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-low']} me-1`}></i> Low <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>3rd</td>
-                  <td>Reserved</td>
-                  <td className="text-muted">Guest reported a spill on the carpet.</td>
-                </tr>
-
-                <tr>
-                  <td><input className="form-check-input" type="checkbox" /></td>
-                  <td className="fw-bold">Room 304</td>
-                  <td>Standard</td>
-                  <td>
-                    <span className={`${styles['badge-status-pill']} ${styles['badge-needs-cleaning']}`}>
-                      Needs Cleaning <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles['priority-text']}>
-                      <i className={`bi bi-circle-fill ${styles['priority-medium']} me-1`}></i> Medium <i className="bi bi-chevron-down"></i>
-                    </span>
-                  </td>
-                  <td>3rd</td>
-                  <td>Checked-Out</td>
-                  <td className="text-muted">Ensure all towels are replaced.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          <div className="d-flex justify-content-between align-items-center mt-3 pt-2">
-            <span className="text-muted" style={{ fontSize: '0.8rem' }}>
-              Showing 1-10 of 535
-            </span>
-            <ul className="pagination pagination-sm m-0 gap-1">
-              <li className="page-item disabled">
-                <a className="page-link border-0 text-muted" href="#">
-                  <i className="bi bi-chevron-left"></i>
-                </a>
-              </li>
-              <li className="page-item">
-                <a className="page-link border-0 text-dark" href="#">1</a>
-              </li>
-              <li className="page-item active">
-                <a className="page-link border-0 bg-warning text-dark fw-bold rounded" href="#">2</a>
-              </li>
-              <li className="page-item">
-                <a className="page-link border-0 text-dark" href="#">3</a>
-              </li>
-              <li className="page-item">
-                <span className="page-link border-0 text-muted">...</span>
-              </li>
-              <li className="page-item">
-                <a className="page-link border-0 text-dark" href="#">8</a>
-              </li>
-              <li className="page-item">
-                <a className="page-link border-0 text-dark" href="#">
-                  <i className="bi bi-chevron-right"></i>
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
+    <div className={styles["main-content"]}>
+      <div className="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center mb-4 gap-3">
+        <h1 className="admin-page-title">Housekeeping</h1>
       </div>
+
+      {(error || message) && (
+        <div
+          className={`alert ${error ? "alert-danger" : "alert-success"}`}
+          role={error ? "alert" : "status"}
+        >
+          {error || message}
+        </div>
+      )}
+
+      <section className={styles["card-custom"]}>
+        <div className="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center mb-4 gap-2">
+          <input
+            type="search"
+            className={`form-control ${styles["search-input"]}`}
+            style={{ width: "100%", maxWidth: 280 }}
+            placeholder="Search room, floor, or type"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            aria-label="Search housekeeping rooms"
+          />
+          <div className="d-flex gap-2 flex-wrap">
+            <select
+              className="form-select"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter housekeeping status"
+            >
+              <option value="">All statuses</option>
+              {["Needs Cleaning", "Cleaning in Progress", "Ready"].map(
+                (status) => (
+                  <option key={status}>{status}</option>
+                ),
+              )}
+            </select>
+            <select
+              className="form-select"
+              value={priorityFilter}
+              onChange={(event) => setPriorityFilter(event.target.value)}
+              aria-label="Filter priority"
+            >
+              <option value="">All priorities</option>
+              {["High", "Medium", "Low"].map((priority) => (
+                <option key={priority}>{priority}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="table-responsive">
+          <table className="table table-hover align-middle admin-table">
+            <thead>
+              <tr>
+                <th>Room number</th>
+                <th>Room type</th>
+                <th>Housekeeping status</th>
+                <th>Priority</th>
+                <th>Floor</th>
+                <th>Reservation status</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRooms.map((room) => (
+                <tr key={room.room_id}>
+                  <td className="fw-bold">{room.room_number}</td>
+                  <td>{room.room_type}</td>
+                  <td>
+                    <select
+                      className="form-select form-select-sm"
+                      value={room.housekeeping_status}
+                      disabled={
+                        !canUpdateHousekeeping || savingRoomId === room.room_id
+                      }
+                      onChange={(event) =>
+                        saveRoom(room, {
+                          housekeeping_status: event.target.value,
+                        })
+                      }
+                      aria-label={`Housekeeping status for ${room.room_number}`}
+                    >
+                      {["Needs Cleaning", "Cleaning in Progress", "Ready"].map(
+                        (status) => (
+                          <option key={status}>{status}</option>
+                        ),
+                      )}
+                    </select>
+                  </td>
+                  <td>
+                    <select
+                      className="form-select form-select-sm"
+                      value={room.priority}
+                      disabled={
+                        !canUpdateHousekeeping || savingRoomId === room.room_id
+                      }
+                      onChange={(event) =>
+                        saveRoom(room, { priority: event.target.value })
+                      }
+                      aria-label={`Priority for ${room.room_number}`}
+                    >
+                      {["High", "Medium", "Low"].map((priority) => (
+                        <option key={priority}>{priority}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>{room.floor}</td>
+                  <td>{room.reservation_status}</td>
+                  <td>
+                    <input
+                      className="form-control form-control-sm"
+                      value={room.notes || ""}
+                      onChange={(event) =>
+                        canUpdateHousekeeping &&
+                        setRooms((previous) =>
+                          previous.map((item) =>
+                            item.room_id === room.room_id ?
+                              { ...item, notes: event.target.value }
+                            : item,
+                          ),
+                        )
+                      }
+                      disabled={!canUpdateHousekeeping}
+                      onBlur={(event) =>
+                        canUpdateHousekeeping &&
+                        saveRoom(room, { notes: event.target.value })
+                      }
+                      aria-label={`Notes for ${room.room_number}`}
+                    />
+                  </td>
+                </tr>
+              ))}
+              {loading && (
+                <tr>
+                  <td colSpan="7" className="text-center py-4">
+                    Loading rooms...
+                  </td>
+                </tr>
+              )}
+              {!loading && visibleRooms.length === 0 && (
+                <tr>
+                  <td colSpan="7" className="text-center text-muted py-4">
+                    No rooms match these filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="text-muted small">
+          Showing {visibleRooms.length} of {rooms.length} rooms
+        </div>
+      </section>
     </div>
-  )
+  );
 }
 
-export default HouseKeeping
+export default HouseKeeping;

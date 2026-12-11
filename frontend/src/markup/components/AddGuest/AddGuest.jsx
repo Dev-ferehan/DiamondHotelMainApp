@@ -1,36 +1,73 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import styles from "./addGuest.module.css";
 import { addGuest } from "../../../services/Reservation.service";
-import { Link } from "react-router-dom";
+import { uploadImagesService } from "../../../services/Upload.service.js";
+import { getRoomTypeService } from "../../../services/RoomService.js";
+import { Link, useNavigate } from "react-router-dom";
 
 function AddGuest() {
+  const navigate = useNavigate();
   const [frontImage, setFrontImage] = useState(null);
   const [backImage, setBackImage] = useState(null);
+  const [rooms, setRooms] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [roomsLoading, setRoomsLoading] = useState(true);
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
     email: "",
-    bookingStatus: "",
+    bookingStatus: "Confirmed",
     gender: "",
     nationality: "",
-    idType: "",
+    idType: "Fayda ID",
     idNumber: "",
     idAttachment: [],
     roomType: "",
     roomNumber: "",
     checkIn: "",
     checkOut: "",
-    guestsCount: "",
-    paymentStatus: "",
-    paymentMethod: "",
+    guestsCount: "1",
+    paymentStatus: "Pending",
+    paymentMethod: "Card",
     totalAmount: "",
     notes: "",
   });
 
+  useEffect(() => {
+    let active = true;
+    const loadRooms = async () => {
+      try {
+        const result = await getRoomTypeService();
+        if (active) setRooms(Array.isArray(result.rooms) ? result.rooms : []);
+      } catch (error) {
+        if (active) {
+          setSubmitError(
+            error.response?.data?.message ||
+              "Room choices could not be loaded.",
+          );
+        }
+      } finally {
+        if (active) setRoomsLoading(false);
+      }
+    };
+    loadRooms();
+    return () => {
+      active = false;
+    };
+  }, []);
 
+  const roomTypes = [
+    ...new Set(rooms.map((room) => room.room_type).filter(Boolean)),
+  ];
+  const roomsForType = rooms.filter(
+    (room) => room.room_type === formData.roomType,
+  );
 
   const submitForm = async (e) => {
     e.preventDefault();
+    setSubmitError("");
+    setIsSubmitting(true);
     try {
       let uploadedAttachments = [];
 
@@ -40,24 +77,10 @@ function AddGuest() {
         if (backImage) uploadFormData.append("images", backImage);
 
         console.log("Uploading ID images...");
-        const uploadResponse = await fetch(
-          "http://localhost:8000/api/upload",
-          {
-            method: "POST",
-            body: uploadFormData,
-          }
+        const uploadData = await uploadImagesService(
+          uploadFormData,
+          "/api/admin/upload",
         );
-
-        if (!uploadResponse.ok) {
-          throw new Error("Image upload failed");
-        }
-
-        const uploadData = await uploadResponse.json();
-        console.log("Upload response:", uploadData);
-
-        if (!uploadData.success) {
-          throw new Error(uploadData.message || "Image upload failed");
-        }
 
         uploadedAttachments = uploadData.images.map((image) => ({
           image_url: image.image_url,
@@ -66,14 +89,30 @@ function AddGuest() {
 
       const finalFormData = {
         ...formData,
-        idAttachment: uploadedAttachments,
+        idCardFront:
+          frontImage ? uploadedAttachments[0]?.image_url || null : null,
+        idCardBack:
+          backImage ?
+            uploadedAttachments[frontImage ? 1 : 0]?.image_url || null
+          : null,
       };
 
-      console.log("Submitting Add Guest Form Data:", finalFormData);
       const result = await addGuest(finalFormData);
-      console.log("Guest saved successfully:", result);
+      if (!result?.success) {
+        throw new Error(result?.message || "Guest booking could not be saved.");
+      }
+      navigate("/reservation", {
+        replace: true,
+        state: { success: result.message },
+      });
     } catch (err) {
-      console.log("Error:", err);
+      setSubmitError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to save guest booking.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -148,7 +187,7 @@ function AddGuest() {
                   <select
                     id="bookingStatus"
                     required
-                    defaultValue="Confirmed"
+                    value={formData.bookingStatus}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
@@ -168,7 +207,7 @@ function AddGuest() {
                   <label htmlFor="gender">Gender *</label>
                   <select
                     id="gender"
-                    defaultValue=""
+                    value={formData.gender}
                     required
                     onChange={(e) =>
                       setFormData({ ...formData, gender: e.target.value })
@@ -200,7 +239,7 @@ function AddGuest() {
                   <select
                     id="idType"
                     required
-                    defaultValue="Fayda ID"
+                    value={formData.idType}
                     onChange={(e) =>
                       setFormData({ ...formData, idType: e.target.value })
                     }
@@ -227,23 +266,16 @@ function AddGuest() {
 
                 <div className={`${styles.inputGroup} ${styles.fullWidth}`}>
                   <label>Upload ID Attachments (Front & Back)</label>
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr",
-                      gap: "15px",
-                      marginTop: "8px",
-                    }}
-                  >
+                  <div className={styles.attachmentGrid}>
                     {/* Front Photo */}
                     <div className={styles.fileUploadBox}>
                       <i
                         className={`fa-solid fa-id-card ${styles.uploadIcon}`}
                       ></i>
                       <p>
-                        {frontImage
-                          ? `Selected: ${frontImage.name}`
-                          : "Upload Front Side Photo"}
+                        {frontImage ?
+                          `Selected: ${frontImage.name}`
+                        : "Upload Front Side Photo"}
                       </p>
                       <span>JPG, PNG (Max 5MB)</span>
                       <input
@@ -259,9 +291,9 @@ function AddGuest() {
                         className={`fa-solid fa-id-card ${styles.uploadIcon}`}
                       ></i>
                       <p>
-                        {backImage
-                          ? `Selected: ${backImage.name}`
-                          : "Upload Back Side Photo"}
+                        {backImage ?
+                          `Selected: ${backImage.name}`
+                        : "Upload Back Side Photo"}
                       </p>
                       <span>JPG, PNG (Max 5MB)</span>
                       <input
@@ -287,29 +319,45 @@ function AddGuest() {
                   <select
                     id="roomType"
                     required
-                    defaultValue="Deluxe"
+                    value={formData.roomType}
+                    disabled={roomsLoading || roomTypes.length === 0}
                     onChange={(e) =>
-                      setFormData({ ...formData, roomType: e.target.value })
+                      setFormData((previous) => ({
+                        ...previous,
+                        roomType: e.target.value,
+                        roomNumber: "",
+                      }))
                     }
                   >
-                    <option value="Deluxe">Deluxe Room</option>
-                    <option value="Standard Room">Standard Room</option>
-                    <option value="Suite">Executive Suite</option>
-                    <option value="Family Room">Family Room</option>
+                    <option value="">
+                      {roomsLoading ? "Loading rooms..." : "Select room type"}
+                    </option>
+                    {roomTypes.map((roomType) => (
+                      <option value={roomType} key={roomType}>
+                        {roomType}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div className={styles.inputGroup}>
                   <label htmlFor="roomNumber">Room Number *</label>
-                  <input
+                  <select
                     onChange={(e) =>
                       setFormData({ ...formData, roomNumber: e.target.value })
                     }
-                    type="text"
                     id="roomNumber"
-                    placeholder="e.g. Room 101"
+                    value={formData.roomNumber}
                     required
-                  />
+                    disabled={!formData.roomType}
+                  >
+                    <option value="">Select room number</option>
+                    {roomsForType.map((room) => (
+                      <option value={room.room_number} key={room.room_id}>
+                        {room.room_number}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className={styles.inputGroup}>
@@ -345,7 +393,7 @@ function AddGuest() {
                     type="number"
                     id="guestsCount"
                     min="1"
-                    defaultValue="1"
+                    value={formData.guestsCount}
                     required
                   />
                 </div>
@@ -355,7 +403,7 @@ function AddGuest() {
                   <select
                     id="paymentStatus"
                     required
-                    defaultValue="Paid"
+                    value={formData.paymentStatus}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
@@ -374,7 +422,7 @@ function AddGuest() {
                   <select
                     id="paymentMethod"
                     required
-                    defaultValue="Card"
+                    value={formData.paymentMethod}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
@@ -396,6 +444,7 @@ function AddGuest() {
                     }
                     type="number"
                     id="total_amount"
+                    value={formData.totalAmount}
                     required
                   />
                 </div>
@@ -416,6 +465,11 @@ function AddGuest() {
 
             {/* Modal Footer */}
             <div className={styles.modalFooter}>
+              {submitError && (
+                <div className="alert alert-danger w-100 mb-0" role="alert">
+                  {submitError}
+                </div>
+              )}
               <Link
                 to="/reservation"
                 className={`${styles.btn} ${styles.btnSecondary}`}
@@ -425,8 +479,9 @@ function AddGuest() {
               <button
                 type="submit"
                 className={`${styles.btn} ${styles.btnPrimary}`}
+                disabled={isSubmitting}
               >
-                Save Guest
+                {isSubmitting ? "Saving..." : "Save Guest"}
               </button>
             </div>
           </form>

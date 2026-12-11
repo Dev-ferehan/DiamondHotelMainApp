@@ -1,184 +1,138 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import styles from "./editRoom.module.css";
-import { Link } from "react-router-dom";
-import {getRoomTypeService} from '../../../services/RoomService.js'
-const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
+import { Link, useLocation } from "react-router-dom";
+import { editRoomService } from "../../../services/RoomService.js";
+import { uploadImagesService } from "../../../services/Upload.service.js";
+
+const featureIdMap = {
+  privateBalcony: 1,
+  DedicatedWorkDesk: 2,
+  spaciousLayout: 3,
+  CityViewOceanViewGardenView: 4,
+  TerraceBalcony: 5,
+};
+const facilityIdMap = {
+  wifi: 1,
+  MiniFridgeMiniBar: 2,
+  airConditioning: 3,
+  Hairdryer: 4,
+  ElectronicKeyCardLock: 5,
+  DirectDialTelephone: 6,
+};
+const amenityIdMap = {
+  complimentaryWater: 1,
+  toiletries: 2,
+  bathrobes: 3,
+  LaundryDryCleaningServiceAccess: 4,
+};
+const formDefaults = {
+  room_id: "",
+  room_type: "Deluxe Room",
+  room_type_id: 1,
+  room_number: "",
+  price_per_night: "",
+  status: "Available",
+  total_rooms: "1",
+  size_m2: "",
+  bed_type: "king",
+  max_guests: 2,
+  title: "",
+  short_description: "",
+  full_description: "",
+  feature_ids: [],
+  facility_ids: [],
+  amenity_ids: [],
+  features: {
+    privateBalcony: false,
+    DedicatedWorkDesk: false,
+    spaciousLayout: false,
+    CityViewOceanViewGardenView: false,
+  },
+  facilities: {
+    wifi: false,
+    MiniFridgeMiniBar: false,
+    airConditioning: false,
+    Hairdryer: false,
+    ElectronicKeyCardLock: false,
+    DirectDialTelephone: false,
+  },
+  amenities: {
+    complimentaryWater: false,
+    toiletries: false,
+    bathrobes: false,
+    LaundryDryCleaningServiceAccess: false,
+  },
+};
+
+const asIdList = (value) => {
+  if (Array.isArray(value)) return value.map(Number).filter(Number.isFinite);
+  if (typeof value === "string") {
+    return value.split(",").map(Number).filter(Number.isFinite);
+  }
+  return [];
+};
+
+const mapSelectedIds = (ids, idMap, defaults) =>
+  Object.fromEntries(
+    Object.entries({ ...defaults, ...idMap }).map(([key, id]) => [
+      key,
+      ids.includes(id),
+    ]),
+  );
+
+const normalizeRoom = (room) => {
+  if (!room) return { ...formDefaults };
+  const featureIds = asIdList(room.feature_ids);
+  const facilityIds = asIdList(room.facility_ids);
+  const amenityIds = asIdList(room.amenity_ids);
+
+  return {
+    ...formDefaults,
+    ...room,
+    room_id: room.room_id ?? room.id ?? "",
+    status: room.status ?? room.room_status ?? "Available",
+    title: room.title ?? room.short_description ?? "",
+    feature_ids: featureIds,
+    facility_ids: facilityIds,
+    amenity_ids: amenityIds,
+    features: mapSelectedIds(featureIds, featureIdMap, formDefaults.features),
+    facilities: mapSelectedIds(
+      facilityIds,
+      facilityIdMap,
+      formDefaults.facilities,
+    ),
+    amenities: mapSelectedIds(amenityIds, amenityIdMap, formDefaults.amenities),
+  };
+};
+
+const normalizeImages = (images) => {
+  const imageList =
+    Array.isArray(images) ? images
+    : typeof images === "string" ?
+      images
+        .split(",")
+        .map((image_url) => image_url.trim())
+        .filter(Boolean)
+    : [];
+
+  return imageList.map((image) => ({
+    file: null,
+    preview: typeof image === "string" ? image : image.image_url,
+    is_primary: typeof image === "string" ? false : Boolean(image.is_primary),
+  }));
+};
+
+const EditRoom = ({ onRoomUpdated, initialData: providedInitialData }) => {
+  const location = useLocation();
+  const initialData = providedInitialData ?? location.state?.room;
   const [error, setErrors] = useState({});
   const [message, setMessage] = useState("");
+  const [hasSubmissionError, setHasSubmissionError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [existingData, setExistingData] = useState({});
-
-  // ID mappings
-  const featureIdMap = {
-    privateBalcony: 1,
-    DedicatedWorkDesk: 2,
-    spaciousLayout: 3,
-    CityViewOceanViewGardenView: 4,
-    TerraceBalcony: 5,
-  };
-
-  const facilityIdMap = {
-    wifi: 1,
-    MiniFridgeMiniBar: 2,
-    airConditioning: 3,
-    Hairdryer: 4,
-    ElectronicKeyCardLock: 5,
-    DirectDialTelephone: 6,
-  };
-
-  const amenityIdMap = {
-    complimentaryWater: 1,
-    toiletries: 2,
-    bathrobes: 3,
-    LaundryDryCleaningServiceAccess: 4,
-  };
-
-  // Form State
-  const [formData, setFormData] = useState({
-    room_id: "",
-    room_type: "Deluxe Room",
-    room_type_id: 1,
-    room_number: "",
-    price_per_night: "",
-    status: "Available",
-    total_rooms: "1",
-    size_m2: "",
-    bed_type: "king",
-    max_guests: 2,
-    title: "",
-    short_description: "",
-    full_description: "",
-    feature_ids: [],
-    facility_ids: [],
-    amenity_ids: [],
-    features: {
-      privateBalcony: false,
-      DedicatedWorkDesk: false,
-      spaciousLayout: false,
-      CityViewOceanViewGardenView: false,
-    },
-    facilities: {
-      wifi: false,
-      MiniFridgeMiniBar: false,
-      airConditioning: false,
-      Hairdryer: false,
-      ElectronicKeyCardLock: false,
-      DirectDialTelephone: false,
-    },
-    amenities: {
-      complimentaryWater: false,
-      toiletries: false,
-      bathrobes: false,
-      LaundryDryCleaningServiceAccess: false,
-    },
-  });
-
-  const [existingImages, setExistingImages] = useState([]);
-  const [selectedImages, setSelectedImages] = useState([]);
-
-  useEffect(async() => {
-    const result=await getRoomTypeService()
-    console.log("99999999999999999",result.rooms[0]
-      )
-    setExistingData({
-      room_id: result.rooms[0].
-      room_id,
-      room_type: result.rooms[0].
-      room_type,
-      room_type_id: result.rooms[0].room_type_id,
-      room_number: result.rooms[0].room_number,
-      price_per_night: result.rooms[0].
-      price_per_night,
-      status:  result.rooms[0].room_status,
-      total_rooms:  result.rooms[0].total_rooms,
-      size_m2:  result.rooms[0].size_m2,
-      bed_type:  result.rooms[0].bed_type,
-      max_guests:  result.rooms[0].max_guests,
-   
-      short_description: result.rooms[0].short_description,
-      full_description: result.rooms[0].full_description,
-      feature_ids: [],
-      facility_ids: [],
-      amenity_ids: [],
-      features: {
-        privateBalcony: false,
-        DedicatedWorkDesk: false,
-        spaciousLayout: false,
-        CityViewOceanViewGardenView: false,
-      },
-      facilities: {
-        wifi: false,
-        MiniFridgeMiniBar: false,
-        airConditioning: false,
-        Hairdryer: false,
-        ElectronicKeyCardLock: false,
-        DirectDialTelephone: false,
-      },
-      amenities: {
-        complimentaryWater: false,
-        toiletries: false,
-        bathrobes: false,
-        LaundryDryCleaningServiceAccess: false,
-      }
-    });
-    if (initialData) {
-      const mappedFeatures = { ...formData.features };
-      const mappedFacilities = { ...formData.facilities };
-      const mappedAmenities = { ...formData.amenities };
-
-      if (initialData.feature_ids) {
-        Object.keys(featureIdMap).forEach((key) => {
-          if (initialData.feature_ids.includes(featureIdMap[key])) {
-            mappedFeatures[key] = true;
-          }
-        });
-      }
-
-      if (initialData.facility_ids) {
-        Object.keys(facilityIdMap).forEach((key) => {
-          if (initialData.facility_ids.includes(facilityIdMap[key])) {
-            mappedFacilities[key] = true;
-          }
-        });
-      }
-
-      if (initialData.amenity_ids) {
-        Object.keys(amenityIdMap).forEach((key) => {
-          if (initialData.amenity_ids.includes(amenityIdMap[key])) {
-            mappedAmenities[key] = true;
-          }
-        });
-      }
-
-      setFormData({
-        room_id: initialData.room_id || initialData.id || "",
-        room_type: initialData.room_type || "Deluxe Room",
-        room_type_id: initialData.room_type_id || 1,
-        room_number: initialData.room_number || "",
-        price_per_night: initialData.price_per_night || "",
-        status: initialData.status || "Available",
-        total_rooms: initialData.total_rooms || "1",
-        size_m2: initialData.size_m2 || "",
-        bed_type: initialData.bed_type || "king",
-        max_guests: initialData.max_guests || 2,
-        title: initialData.title || initialData.short_description || "",
-        short_description: initialData.short_description || "",
-        full_description: initialData.full_description || "",
-        feature_ids: initialData.feature_ids || [],
-        facility_ids: initialData.facility_ids || [],
-        amenity_ids: initialData.amenity_ids || [],
-        features: mappedFeatures,
-        facilities: mappedFacilities,
-        amenities: mappedAmenities,
-      });
-
-      if (initialData.images && Array.isArray(initialData.images)) {
-        setExistingImages(initialData.images);
-      }
-    }
-  }, [initialData]);
-
-  if (!isOpen) return null;
+  const [formData, setFormData] = useState(() => normalizeRoom(initialData));
+  const [selectedImages, setSelectedImages] = useState(() =>
+    normalizeImages(initialData?.images),
+  );
 
   const handleChange = (e) => {
     const { id, value, type, checked } = e.target;
@@ -225,32 +179,26 @@ const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
     });
   };
 
-  // Image Management (Pure Front-End Preview)
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
     if (!files.length) return;
 
-    const currentTotal = existingImages.length + selectedImages.length;
-    const remainingSlots = 4 - currentTotal;
+    const remainingSlots = 4 - selectedImages.length;
     const selectedFiles = files.slice(0, remainingSlots);
 
     const newImages = selectedFiles.map((file, index) => ({
       file: file,
       preview: URL.createObjectURL(file),
-      is_primary: currentTotal === 0 && index === 0,
+      is_primary: selectedImages.length === 0 && index === 0,
     }));
 
     setSelectedImages((prev) => [...prev, ...newImages]);
   };
 
-  const handleRemoveExistingImage = (index) => {
-    setExistingImages((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleRemoveNewImage = (index) => {
+  const handleRemoveImage = (index) => {
     setSelectedImages((prev) => {
       const imageToRemove = prev[index];
-      if (imageToRemove?.preview) {
+      if (imageToRemove?.file && imageToRemove.preview) {
         URL.revokeObjectURL(imageToRemove.preview);
       }
       return prev.filter((_, i) => i !== index);
@@ -291,63 +239,89 @@ const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
     };
   };
 
-  // Submit Handler (Pure Front-End Logic)
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const { isValid } = validateRoomForm(formData);
 
     if (!isValid) return;
+    if (!formData.room_id) {
+      setHasSubmissionError(true);
+      setMessage("Cannot update this room because its ID is missing.");
+      return;
+    }
 
     setIsLoading(true);
     setMessage("");
+    setHasSubmissionError(false);
 
     try {
+      const existingImages = selectedImages.filter((image) => !image.file);
+      const newImages = selectedImages.filter((image) => image.file);
+      let uploadedImages = [];
+
+      if (newImages.length > 0) {
+        const uploadData = new FormData();
+        newImages.forEach((image) => uploadData.append("images", image.file));
+        const uploadResult = await uploadImagesService(
+          uploadData,
+          "/api/admin/upload",
+        );
+        uploadedImages = uploadResult.images || [];
+      }
+
       const finalImages = [
-        ...existingImages.map((img, idx) => ({
-          image_url: typeof img === "string" ? img : img.image_url,
-          is_primary: idx === 0,
+        ...existingImages.map((image) => ({
+          image_url: image.preview,
+          is_primary: image.is_primary,
         })),
-        ...selectedImages.map((img, idx) => ({
-          image_url: img.preview,
-          is_primary: existingImages.length === 0 && idx === 0,
+        ...uploadedImages.map((image) => ({
+          image_url: image.image_url,
+          is_primary: false,
         })),
-      ];
+      ].map((image, index) => ({ ...image, is_primary: index === 0 }));
 
       const finalRoomData = {
         ...formData,
         images: finalImages,
       };
 
-      setMessage("Room updated successfully!");
-
-      // Pass the updated object to parent component
-      if (onRoomUpdated) {
-        onRoomUpdated(finalRoomData);
-      }
-
-      setTimeout(() => {
-        if (onClose) onClose();
-      }, 1000);
-    } catch (err) {
-      setMessage("Failed to update room.");
+      const result = await editRoomService(formData.room_id, finalRoomData);
+      setMessage(result.message || "Room updated successfully!");
+      onRoomUpdated?.(finalRoomData);
+    } catch (submitError) {
+      console.error("Room update submission failed:", submitError);
+      setHasSubmissionError(true);
+      setMessage(
+        submitError.response?.data?.message ||
+          submitError.message ||
+          "Failed to update room.",
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
-  const totalImageCount = existingImages.length + selectedImages.length;
+  const totalImageCount = selectedImages.length;
+
+  if (!initialData) {
+    return (
+      <div className={styles["modal-overlay"]}>
+        <div className={styles["modal-card"]} role="alert">
+          <p>No room was selected for editing.</p>
+          <Link to="/room" className={styles.btn}>
+            Back to rooms
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles["modal-overlay"]}>
       <div className={styles["modal-card"]}>
         <div className={styles["modal-header"]}>
           <h2>Edit Room</h2>
-          <Link
-            to="/room"
-            type="button"
-            className={styles["close-btn"]}
-            onClick={onClose}
-          >
+          <Link to="/room" type="button" className={styles["close-btn"]}>
             &times;
           </Link>
         </div>
@@ -411,8 +385,8 @@ const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
                 onChange={handleChange}
               >
                 <option value="Available">Available</option>
-                <option value="occupied">Occupied</option>
-                <option value="maintenance">Maintenance</option>
+                <option value="Occupied">Occupied</option>
+                <option value="Maintenance">Maintenance</option>
               </select>
             </div>
 
@@ -507,41 +481,20 @@ const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
           {/* Media Upload */}
           <div className={styles["section-title"]}>Media Upload</div>
           <div className={styles["media-upload-container"]}>
-            {/* Existing Images */}
-            {existingImages.map((img, index) => {
-              const src = typeof img === "string" ? img : img.image_url;
-              return (
-                <div
-                  key={`existing-${index}`}
-                  className={styles["dropzone-preview"]}
-                >
-                  <img src={src} alt={`Existing Room ${index + 1}`} />
-                  <button
-                    type="button"
-                    className={styles["remove-img-btn"]}
-                    onClick={() => handleRemoveExistingImage(index)}
-                  >
-                    &times;
-                  </button>
-                  {index === 0 && (
-                    <span className={styles["badge-primary"]}>Primary</span>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Newly Selected Images */}
             {selectedImages.map((img, index) => (
-              <div key={`new-${index}`} className={styles["dropzone-preview"]}>
+              <div
+                key={`${img.preview}-${index}`}
+                className={styles["dropzone-preview"]}
+              >
                 <img src={img.preview} alt={`New Room ${index + 1}`} />
                 <button
                   type="button"
                   className={styles["remove-img-btn"]}
-                  onClick={() => handleRemoveNewImage(index)}
+                  onClick={() => handleRemoveImage(index)}
                 >
                   &times;
                 </button>
-                {existingImages.length === 0 && index === 0 && (
+                {index === 0 && (
                   <span className={styles["badge-primary"]}>Primary</span>
                 )}
               </div>
@@ -570,7 +523,7 @@ const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
               <div className={styles["checkbox-column-title"]}>Features</div>
               <label className={styles["checkbox-item"]}>
                 <input
-                  type="checkbox"
+                 type="checkbox"
                   checked={formData.features.DedicatedWorkDesk}
                   onChange={() =>
                     handleCheckboxChange("features", "DedicatedWorkDesk")
@@ -725,8 +678,9 @@ const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
 
           {message && (
             <div
+              role={hasSubmissionError ? "alert" : "status"}
               style={{
-                color: message.includes("Failed") ? "red" : "green",
+                color: hasSubmissionError ? "red" : "green",
                 padding: "8px",
               }}
             >
@@ -739,7 +693,6 @@ const EditRoom = ({ isOpen = true, onClose, initialData, onRoomUpdated }) => {
               to="/room"
               type="button"
               className={`${styles.btn} ${styles["btn-cancel"]}`}
-              onClick={onClose}
             >
               Cancel
             </Link>
