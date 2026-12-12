@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Send } from "lucide-react";
 import styles from "./messages.module.css";
 import avatar from "../../../assets/img/profile-icon.png" ;
 import {
@@ -29,7 +30,8 @@ function Messages() {
   const [showMobileChat, setShowMobileChat] = useState(false);
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
+  const [conversationError, setConversationError] = useState("");
+  const [messagesError, setMessagesError] = useState("");
   const [sendError, setSendError] = useState("");
   const messagesEndRef = useRef(null);
 
@@ -42,7 +44,7 @@ function Messages() {
         const response = await messagesService();
         if (!active) return;
         const nextConversations =
-          Array.isArray(response.data) ? response.data : [];
+          Array.isArray(response) ? response : [];
         setConversations(nextConversations);
         setSelectedUser((current) => {
           if (!current) return nextConversations[0] || null;
@@ -53,10 +55,10 @@ function Messages() {
             ) || current
           );
         });
-        setError("");
+        setConversationError("");
       } catch (requestError) {
         if (active) {
-          setError(
+          setConversationError(
             getApiError(requestError, "Conversations could not be loaded."),
           );
         }
@@ -84,26 +86,41 @@ function Messages() {
       try {
         const response = await getMessagesBetweenUsersService(selectedUserId);
         if (!active) return;
-        const nextMessages = Array.isArray(response.data) ? response.data : [];
+        const nextMessages = Array.isArray(response) ? response : [];
         setAllMessages((previous) => {
           const existing = previous[selectedUserId] || [];
+          const messagesById = new Map(
+            existing.map((message) => [String(message.id), message]),
+          );
+          nextMessages.forEach((message) => {
+            const id = String(message.id);
+            messagesById.set(id, { ...messagesById.get(id), ...message });
+          });
+          const mergedMessages = [...messagesById.values()].sort((first, second) => {
+            const timeDifference =
+              new Date(first.created_at).getTime() -
+              new Date(second.created_at).getTime();
+            return Number.isNaN(timeDifference) || timeDifference === 0 ?
+                Number(first.id) - Number(second.id)
+              : timeDifference;
+          });
           const unchanged =
-            existing.length === nextMessages.length &&
-            existing.every(
-              (message, index) => message.id === nextMessages[index]?.id,
+            existing.length === mergedMessages.length &&
+            existing.every((message, index) =>
+              Object.keys(mergedMessages[index]).every(
+                (key) => message[key] === mergedMessages[index][key],
+              ),
             );
-          return unchanged ? previous : (
-              { ...previous, [selectedUserId]: nextMessages }
-            );
+          return unchanged ? previous : {
+            ...previous,
+            [selectedUserId]: mergedMessages,
+          };
         });
-        setError("");
+        setMessagesError("");
       } catch (requestError) {
         if (active) {
-          setError(getApiError(requestError, "Messages could not be loaded."));
-          setAllMessages((previous) =>
-            Object.prototype.hasOwnProperty.call(previous, selectedUserId) ?
-              previous
-            : { ...previous, [selectedUserId]: [] },
+          setMessagesError(
+            getApiError(requestError, "Messages could not be loaded."),
           );
         }
       } finally {
@@ -134,6 +151,7 @@ function Messages() {
 
   const handleSelectUser = (conversation) => {
     setSelectedUser(conversation);
+    setMessagesError("");
     setShowMobileChat(true);
   };
 
@@ -146,7 +164,7 @@ function Messages() {
     setSendError("");
     try {
       const response = await sendMessageService(selectedUserId, text);
-      const sentMessage = response.data;
+      const sentMessage = response;
       if (!sentMessage?.id) {
         throw new Error("The server did not confirm the sent message.");
       }
@@ -179,7 +197,7 @@ function Messages() {
         ];
       });
       setSelectedUser((current) =>
-        current ?
+        current && String(current.user_id) === String(selectedUserId) ?
           {
             ...current,
             last_message: text,
@@ -187,7 +205,9 @@ function Messages() {
           }
         : current,
       );
-      setNewMessageText("");
+      setNewMessageText((current) =>
+        current === newMessageText ? "" : current,
+      );
     } catch (requestError) {
       setSendError(getApiError(requestError, "Message could not be sent."));
     } finally {
@@ -214,11 +234,6 @@ function Messages() {
       <h1 className="admin-page-title m-3">Messages</h1>
 
       <div className="p-3 flex-grow-1 d-flex flex-column">
-        {error && (
-          <div className="alert alert-danger" role="alert">
-            {error}
-          </div>
-        )}
         <div className={styles["chat-card"]}>
           <div className={styles["chat-row"]}>
             <aside
@@ -239,7 +254,11 @@ function Messages() {
               </div>
 
               <div className={styles["chat-list"]}>
-                {loadingConversations && conversations.length === 0 ?
+                {conversationError ?
+                  <div className="text-center p-3 text-danger" role="alert">
+                    {conversationError}
+                  </div>
+                : loadingConversations && conversations.length === 0 ?
                   <div className="text-center p-3 text-muted" role="status">
                     Loading conversations...
                   </div>
@@ -328,7 +347,11 @@ function Messages() {
                   </header>
 
                   <div className={styles["chat-messages"]} aria-live="polite">
-                    {!hasLoadedSelectedThread && currentMessages.length === 0 ?
+                    {messagesError ?
+                      <div className="text-center p-4 text-danger" role="alert">
+                        {messagesError}
+                      </div>
+                    : !hasLoadedSelectedThread && currentMessages.length === 0 ?
                       <div className="text-center p-4 text-muted" role="status">
                         Loading messages...
                       </div>
@@ -358,12 +381,18 @@ function Messages() {
                             )}
                             <div className={styles.minWidthZero}>
                               <div className={styles.bubble}>
+                                {message.subject && (
+                                  <div className="fw-semibold mb-1">
+                                    {message.subject}
+                                  </div>
+                                )}
                                 {message.message_text || message.message}
                               </div>
                               <div
                                 className={`${styles["msg-time"]} ${isOutgoing ? "text-end" : ""}`}
                               >
                                 {formatTime(message.created_at)}
+                                {message.status && ` · ${message.status}`}
                               </div>
                             </div>
                           </div>
@@ -407,7 +436,7 @@ function Messages() {
                             className="spinner-border spinner-border-sm"
                             aria-hidden="true"
                           />
-                        : <i className="bi bi-send-fill" aria-hidden="true" />}
+                        : <Send size={18} strokeWidth={2.5} aria-hidden="true" />}
                       </button>
                     </form>
                   </div>

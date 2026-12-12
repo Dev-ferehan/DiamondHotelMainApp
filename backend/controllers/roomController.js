@@ -12,13 +12,13 @@ export const addRoomController = async (req, res) => {
       message: RoomExit.message,
     });
   } else {
-    console.log("add room message controller 0000", req.body);
+    // console.log("add room message controller 0000", req.body);
     const addRoomMessage = await addRoomService(req.body);
-    console.log(
-      "add room message controller 0000",
-      addRoomMessage.error,
-      addRoomMessage.status,
-    );
+    // console.log(
+    //   "add room message controller 0000",
+    //   addRoomMessage.error,
+    //   addRoomMessage.status,
+    // );
     if (addRoomMessage.status == 200) {
       res.status(200).json({
         message: addRoomMessage.message,

@@ -1,13 +1,20 @@
 import apiClient from "./apiClient.js";
 
+const getResponseData = (response) => {
+  if (!response?.success) {
+    throw new Error(response?.message || "The messages request failed.");
+  }
+  return response.data;
+};
+
 export const messagesService = async () => {
   const response = await apiClient.get("/api/messages");
-  return response.data;
+  return getResponseData(response.data);
 };
 
 export const getMessagesBetweenUsersService = async (receiverId) => {
   const response = await apiClient.get(`/api/messages/${receiverId}`);
-  return response.data;
+  return getResponseData(response.data);
 };
 
 export const sendMessageService = async (receiverId, message) => {
@@ -15,7 +22,7 @@ export const sendMessageService = async (receiverId, message) => {
     receiverId,
     message,
   });
-  return response.data;
+  return getResponseData(response.data);
 };
 
 export const markMessageReadService = async (messageId) => {

@@ -9,6 +9,7 @@ const ensureMessageSchema = async () => {
         sender_id INT NOT NULL,
         receiver_id INT NOT NULL,
         message TEXT NOT NULL,
+        subject VARCHAR(255) DEFAULT NULL,
         is_read TINYINT(1) NOT NULL DEFAULT 0,
         status ENUM('unread', 'read') NOT NULL DEFAULT 'unread',
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -34,6 +35,11 @@ const ensureMessageSchema = async () => {
         );
         await query(
           "UPDATE messages SET status = IF(is_read = 1, 'read', 'unread')",
+        );
+      }
+      if (!columnNames.has("subject")) {
+        await query(
+          "ALTER TABLE messages ADD COLUMN subject VARCHAR(255) DEFAULT NULL",
         );
       }
     })().catch((error) => {
@@ -94,6 +100,7 @@ export const getMessagesBetweenUsersService = async (
        receiver.full_name AS receiver_name,
        m.message,
        m.message AS message_text,
+       m.subject,
        m.is_read,
        IF(m.is_read = 1, 'read', 'unread') AS status,
        m.created_at
@@ -133,6 +140,7 @@ export const sendMessageService = async (senderId, receiverId, message) => {
        receiver.full_name AS receiver_name,
        m.message,
        m.message AS message_text,
+       m.subject,
        m.is_read,
        IF(m.is_read = 1, 'read', 'unread') AS status,
        m.created_at

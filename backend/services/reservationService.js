@@ -518,7 +518,7 @@ export const createPublicReservationService = async (userId, data = {}) => {
   const guestsCount = Number(
     data.guestsCount ?? data.guests_count ?? 1
   );
-console.log("roomID---------------",roomId , "checkIN------------------",checkIn , "checkout----------",checkOut)
+// console.log("roomID---------------",roomId , "checkIN------------------",checkIn , "checkout----------",checkOut)
   // -----------------------------------------
   // 1. Validate request
   // -----------------------------------------
@@ -575,7 +575,7 @@ console.log("roomID---------------",roomId , "checkIN------------------",checkIn
 
     const user = users[0];
 
-    console.log("Logged-in user:", user);
+    // console.log("Logged-in user:", user);
 
     // =========================================
     // 3. Find guest by user_id
@@ -604,10 +604,10 @@ console.log("roomID---------------",roomId , "checkIN------------------",checkIn
 
       guestId = linkedGuests[0].id;
 
-      console.log(
-        "Existing guest found. guestId:",
-        guestId
-      );
+      // console.log(
+      //   "Existing guest found. guestId:",
+      //   guestId
+      // );
 
     } else {
 
@@ -655,18 +655,18 @@ console.log("roomID---------------",roomId , "checkIN------------------",checkIn
           ]
         );
 
-        console.log(
-          "Legacy guest linked. guestId:",
-          guestId
-        );
+        // console.log(
+        //   "Legacy guest linked. guestId:",
+        //   guestId
+        // );
 
       } else {
 
         // =======================================
         // 6. No guest exists → create guest
         // =======================================
-console.log("userID",userId,"name", user,
-  user.email)
+// console.log("userID",userId,"name", user,
+//   user.email)
         const guestResult = await execute(
           `
           INSERT INTO guests
@@ -683,10 +683,10 @@ console.log("userID",userId,"name", user,
 
         guestId = guestResult.insertId;
 
-        console.log(
-          "New guest created. guestId:",
-          guestId
-        );
+        // console.log(
+        //   "New guest created. guestId:",
+        //   guestId
+        // );
       }
     }
 
@@ -702,10 +702,10 @@ console.log("userID",userId,"name", user,
       throw error;
     }
 
-    console.log(
-      "FINAL guestId:",
-      guestId
-    );
+    // console.log(
+    //   "FINAL guestId:",
+    //   guestId
+    // );
 
     // =========================================
     // 8. Check room
@@ -829,10 +829,10 @@ console.log("userID",userId,"name", user,
       ]
     );
 
-    console.log(
-      "Reservation created:",
-      reservationResult.insertId
-    );
+    // console.log(
+    //   "Reservation created:",
+    //   reservationResult.insertId
+    // );
 
     // =========================================
     // 13. Create booking
@@ -1147,7 +1147,7 @@ ORDER BY b.created_at DESC;
     `;
 
     const result = await query(getGuestQuery);
-    console.log("guest info", result);
+    // console.log("guest info", result);
     return result;
   } catch (err) {
     throw err;

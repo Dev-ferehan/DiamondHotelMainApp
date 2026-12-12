@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { addRoomService } from "../../../services/RoomService.js";
 import { uploadImagesService } from "../../../services/Upload.service.js";
 
-const EditRoom = ({ isOpen = true, onClose, initialData }) => {
+const AddRoom = ({ isOpen = true, onClose, initialData }) => {
   const [error, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [selectedImages, setSelectedImages] = useState([]);
@@ -314,7 +314,7 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
     <div className={styles["modal-overlay"]}>
       <div className={styles["modal-card"]}>
         <div className={styles["modal-header"]}>
-          <h2>Edit Room</h2>
+          <h2>Add Room</h2>
           <Link
             to="/room"
             type="button"
@@ -637,7 +637,7 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
               type="submit"
               className={`${styles.btn} ${styles["btn-confirm"]}`}
             >
-              Update Room
+              Add Room
             </button>
           </div>
         </form>
@@ -646,4 +646,4 @@ const EditRoom = ({ isOpen = true, onClose, initialData }) => {
   );
 };
 
-export default EditRoom;
+export default AddRoom;

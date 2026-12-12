@@ -53,7 +53,7 @@ export const addRoomService = async (roomData) => {
       ]);
       targetRoomTypeId = roomTypeResult.insertId;
     }
-    console.log("room type------------", targetRoomTypeId);
+    // console.log("room type------------", targetRoomTypeId);
     // 3. Insert into rooms table
     const InsertRoomQuery = `INSERT INTO rooms (room_type_id, room_number,total_rooms, status)
       VALUES (?, ?, ?, ?)`;
@@ -65,7 +65,7 @@ export const addRoomService = async (roomData) => {
     ]);
 
     const roomId = roomResult.insertId;
-    console.log("room ------------", roomResult);
+    // console.log("room ------------", roomResult);
     // 4. Insert Images
     if (images && images.length > 0) {
       for (const img of images) {
@@ -80,7 +80,7 @@ export const addRoomService = async (roomData) => {
         ]);
       }
     }
-    console.log("images ------------");
+    // console.log("images ------------");
     // 5. Insert Junction Records (Features, Facilities, Amenities)
     if (feature_ids && feature_ids.length > 0) {
       for (const id of feature_ids) {
@@ -90,7 +90,7 @@ export const addRoomService = async (roomData) => {
         );
       }
     }
-    console.log("features ------------");
+    // console.log("features ------------");
 
     if (facility_ids && facility_ids.length > 0) {
       for (const id of facility_ids) {
@@ -100,7 +100,7 @@ export const addRoomService = async (roomData) => {
         );
       }
     }
-    console.log("facilities ------------");
+    // console.log("facilities ------------");
 
     if (amenity_ids && amenity_ids.length > 0) {
       for (const id of amenity_ids) {
@@ -110,7 +110,7 @@ export const addRoomService = async (roomData) => {
         );
       }
     }
-    console.log("amenities ------------");
+    // console.log("amenities ------------");
     return { status: 200, message: "Room created successfully" };
   } catch (error) {
     return { status: 500, message: "Room creation failed", error };
